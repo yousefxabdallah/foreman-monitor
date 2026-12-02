@@ -48,8 +48,11 @@ function Invoke-Dashboard([string]$path, [bool]$signIn) {
     finally { $res.Close() }
 }
 
+# Filtered by ID after fetching: in the first CI runs, adding Id to the FilterHashtable never matched
+# these events even though they were there (see Show-AlertDiagnostics for the exact error).
 function Get-AppEvents([int]$id) {
-    @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'PrintMonitor'; Id = $id } -ErrorAction SilentlyContinue)
+    @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'PrintMonitor' } -ErrorAction SilentlyContinue |
+        Where-Object { $_.Id -eq $id })
 }
 
 function Invoke-Msi([string[]]$arguments, [string]$log) {
@@ -112,6 +115,11 @@ function Show-AlertDiagnostics {
     Write-Host 'PrintMonitor events in the Application log:'
     Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'PrintMonitor' } -ErrorAction SilentlyContinue |
         ForEach-Object { Write-Host ("  {0:HH:mm:ss} {1} {2}: {3}" -f $_.TimeCreated, $_.Id, $_.LevelDisplayName, (($_.Message -split "`n")[0])) }
+    try {
+        $n = @(Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'PrintMonitor'; Id = 2001 } -ErrorAction Stop).Count
+        Write-Host "FilterHashtable with Id = 2001 found $n event(s)"
+    }
+    catch { Write-Host "FilterHashtable with Id = 2001 failed: $($_.Exception.GetType().FullName): $($_.Exception.Message)" }
     Write-Host 'Service log (last 40 lines):'
     Get-ChildItem (Join-Path $env:ProgramData 'PrintMonitor\logs\*.log') -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 40 } |
@@ -125,7 +133,7 @@ Check (Wait-Until { (Get-AppEvents 2001).Count -ge 1 } 120) 'event 2001 when the
 wevtutil sl Microsoft-Windows-PrintService/Operational /e:true
 Write-Host "wevtutil enable exit code: $LASTEXITCODE"
 Check (Wait-Until { (Get-AppEvents 3003).Count -ge 1 } 120) 'event 3003 when it is turned back on'
-if ($failures.Count -gt $before) { Show-AlertDiagnostics }
+if ($failures.Count -gt $before -or $env:PRINTMONITOR_CI_DIAGNOSTICS) { Show-AlertDiagnostics }
 
 # ---------- logs ----------
 $serviceLogs = Join-Path $env:ProgramData 'PrintMonitor\logs'
