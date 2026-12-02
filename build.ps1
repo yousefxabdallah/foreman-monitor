@@ -24,14 +24,14 @@
     Use the URL your certificate vendor recommends.
 
 .EXAMPLE
-    .\build.ps1 -Version 1.0.1
+    .\build.ps1 -Version 1.0.2
 
 .EXAMPLE
-    .\build.ps1 -Version 1.0.1 -CertificateThumbprint 0123456789ABCDEF0123456789ABCDEF01234567
+    .\build.ps1 -Version 1.0.2 -CertificateThumbprint 0123456789ABCDEF0123456789ABCDEF01234567
 #>
 [CmdletBinding()]
 param(
-    [string]$Version = '1.0.1',
+    [string]$Version = '1.0.2',
     [string]$CertificateThumbprint,
     [string]$TimestampUrl = 'http://timestamp.digicert.com'
 )

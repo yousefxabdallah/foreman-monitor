@@ -11,11 +11,11 @@
 # Custom-action sequence numbers are set explicitly in the wixl .wxs, because wixl
 # mis-resolves Before="StartServices"/"RemoveFiles" and schedules them outside the script.
 #
-# Usage: ./build-linux.sh [version]      (default 1.0.1)
+# Usage: ./build-linux.sh [version]      (default 1.0.2)
 set -euo pipefail
 
-VERSION="${1:-1.0.1}"
-[[ "$VERSION" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}$ ]] || { echo "Version must be three numbers, e.g. 1.0.1" >&2; exit 1; }
+VERSION="${1:-1.0.2}"
+[[ "$VERSION" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}$ ]] || { echo "Version must be three numbers, e.g. 1.0.2" >&2; exit 1; }
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 STAGE="$ROOT/build/stage"

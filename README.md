@@ -12,53 +12,21 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 ---
 
-## 1. Build the MSI (once per release)
+## 1. Download
 
-On any Windows 10/11 PC or server:
+Download **[PrintMonitor-1.0.2-x64.msi](releases/PrintMonitor-1.0.2-x64.msi)** from the `releases` folder. Its SHA-256
+checksum is in the `.sha256` file next to it.
 
-1. Install the **.NET 8 SDK** (or later) from https://dotnet.microsoft.com/download.
-   You don't need Visual Studio.
-2. Make sure the PC can reach **nuget.org** for the first build. It downloads the WiX toolset and the
-   .NET Framework reference assemblies.
-3. In PowerShell, in this folder:
-
-   ```powershell
-   Set-ExecutionPolicy -Scope Process Bypass
-   .\build.ps1 -Version 1.0.1 -CertificateThumbprint <your code-signing certificate thumbprint>
-   ```
-
-   The result is `dist\PrintMonitor-1.0.1-x64.msi`.
-
-**Signing.** The script signs `PrintMonitor.exe` first and then the MSI, with SHA-256 and a timestamp. It uses a certificate already installed on the build PC, in `Cert:\CurrentUser\My` or
-`Cert:\LocalMachine\My`. A USB token works too if its driver exposes the certificate there. To list
-your certificates:
-
-```powershell
-Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert | Format-List Subject, Thumbprint, NotAfter
-```
-
-With the Windows SDK installed, the script uses `signtool.exe` with an RFC 3161 timestamp. Otherwise it
-uses PowerShell's `Set-AuthenticodeSignature`, which uses the older Authenticode timestamp protocol.
-DigiCert's default URL supports both. If your vendor's timestamp server only speaks RFC 3161, install the
-Windows SDK (its *Signing Tools* component is enough) and pass `-TimestampUrl`.
-Cloud signing services (Azure Trusted Signing, DigiCert KeyLocker, etc.) need their own signtool plug-in.
-Replace the `Sign-File` function in `build.ps1` with your vendor's command. Leave out
-`-CertificateThumbprint` to build unsigned for testing.
-
-**New releases:** increase `-Version` (1.0.1, 1.1.0, ...). Installing a higher version upgrades in place
-and keeps settings and history. Windows Installer refuses to install an older version over a newer one.
-
-**Building on Linux (unsigned):** `./build-linux.sh 1.0.1` builds the same MSI with the .NET 8 SDK and
-`wixl` (Ubuntu: `apt-get install dotnet-sdk-8.0 wixl msitools`). WiX 5 is Windows-only, so this uses
-`installer/wixl/Package.wxs`, a WiX v3-syntax copy of `installer/Package.wxs`. Change both files together.
-It can't code-sign; for a signed release use `build.ps1` on Windows.
+The MSI is **not code-signed**, so Windows SmartScreen may warn when you run it by hand. Installing a newer
+version upgrades in place and keeps settings and history. Windows Installer refuses to install an older
+version over a newer one.
 
 ## 2. Install on the print server
 
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.1-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,GORBEL\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.2-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,GORBEL\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
@@ -89,7 +57,7 @@ reads new events every 30 seconds.
 Administrators (or is owned by another account), setup doesn't trust it. It renames the folder to
 `PrintMonitor.untrusted-<date>`, starts fresh, and logs this. If the folder was yours, copy what you need back.
 
-**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.1-x64.msi /qn`. This removes
+**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.2-x64.msi /qn`. This removes
 the service, program files and firewall rule. Settings and history stay in `C:\ProgramData\PrintMonitor`;
 delete that folder if you don't need them.
 
@@ -191,26 +159,16 @@ Then restart the service and browse to `https://<print-server>:8088/`.
 | Can't reach the page from another PC | Check the firewall rule *Print Monitor dashboard* and that you're on a Domain/Private network |
 | Service won't start | See `C:\ProgramData\PrintMonitor\logs`, or stop the service and run `"C:\Program Files\PrintMonitor\PrintMonitor.exe" -console` elevated to watch it live |
 
-## WiX licensing
-
-The MSI is built with the WiX Toolset, pinned in `global.json` to **5.0.2**, the last release before WiX
-introduced its Open Source Maintenance Fee (OSMF) in v6. WiX v6 and later require organisations with more
-than US$10,000 in annual revenue to sponsor the project. If Gorbel sponsors WiX and you want v7:
-set `"WixToolset.Sdk": "7.0.1"` in `global.json` and add `<AcceptEula>wix7</AcceptEula>` to the
-`PropertyGroup` in `installer\PrintMonitor.Installer.wixproj`.
-
-WiX is only the build tool. The MSI contains no WiX code.
-
 ## Project layout
 
 ```
-build.ps1                         Builds and signs dist\PrintMonitor-<version>-x64.msi
-global.json                       Pins the WiX version
 service\PrintMonitor.csproj       The service (C#, .NET Framework 4.6.2, x64)
 service\src\*.cs                  Collector, storage, reports, web server, setup
 service\wwwroot\                  Dashboard (HTML/CSS/JS, no external libraries)
 service\PrintMonitor.default.ini  Settings template
 installer\Package.wxs             MSI definition (service, files, setup step)
+releases\                         Built MSIs
+build.ps1, build-linux.sh         Build scripts (Windows: signed, WiX 5; Linux: unsigned, wixl)
 ```
 
 `PrintMonitor.exe -setup` re-applies the machine configuration from an elevated prompt.

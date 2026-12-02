@@ -7,7 +7,7 @@
     <OutputName>PrintMonitor</OutputName>
     <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
     <InstallerPlatform>x64</InstallerPlatform>
-    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.1</ProductVersion>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.2</ProductVersion>
     <StageDir Condition="'$(StageDir)' == ''">$(MSBuildThisFileDirectory)..\build\stage</StageDir>
     <DefineConstants>ProductVersion=$(ProductVersion);StageDir=$(StageDir)</DefineConstants>
   </PropertyGroup>
