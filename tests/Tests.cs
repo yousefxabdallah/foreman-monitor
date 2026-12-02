@@ -20,8 +20,14 @@ namespace PrintMonitor
         private static int Main()
         {
             string originalTz = Environment.GetEnvironmentVariable("TZ");
-            // A zone with daylight saving time, so date-range and DST code paths are exercised.
+            // US Eastern time, so date-range and DST code paths are exercised. Linux and macOS switch zones
+            // per process; Windows ignores TZ, so CI sets the machine's zone first (tzutil).
             SetZone("America/New_York");
+            if (!IsUsEastern())
+            {
+                Console.Error.WriteLine("These tests need US Eastern time. On Windows run: tzutil /s \"Eastern Standard Time\"");
+                return 2;
+            }
             try
             {
                 Run("EventParser reads event 307 (document printed)", Event307);
@@ -44,6 +50,7 @@ namespace PrintMonitor
                 Run("LocalClock equals ToLocalTime across DST in several zones", LocalClockZones);
                 Run("Log writes warnings and errors to the event log, once an hour each", LogEvents);
                 Run("Dashboard URL uses the right scheme, host and port", DashboardUrl);
+                Run("Every event ID is documented in the README", EventIdsDocumented);
             }
             finally
             {
@@ -91,10 +98,21 @@ namespace PrintMonitor
                 Fail(what + ": expected <" + expected + ">, got <" + actual + ">");
         }
 
+        // Linux and macOS read TZ, so zones can be switched within one run. Windows can't: returns false.
+        private static bool CanSwitchZones { get { return !OperatingSystem.IsWindows(); } }
+
         private static void SetZone(string zone)
         {
+            if (!CanSwitchZones) return;
             Environment.SetEnvironmentVariable("TZ", zone);
             TimeZoneInfo.ClearCachedData();
+        }
+
+        private static bool IsUsEastern()
+        {
+            TimeZoneInfo z = TimeZoneInfo.Local;
+            return z.GetUtcOffset(new DateTime(2026, 1, 15, 12, 0, 0, DateTimeKind.Utc)) == TimeSpan.FromHours(-5)
+                && z.GetUtcOffset(new DateTime(2026, 7, 15, 12, 0, 0, DateTimeKind.Utc)) == TimeSpan.FromHours(-4);
         }
 
         private static string NewDir()
@@ -304,11 +322,16 @@ namespace PrintMonitor
             string dir = NewDir();
             JobStore store = new JobStore(dir, true);
             store.Append(new List<PrintJob> { Job(DateTime.UtcNow.Ticks, 1) });
-            // A history file that is listed but cannot be opened (a link to nothing).
-            File.CreateSymbolicLink(Path.Combine(dir, "jobs", "jobs-2000-01.tsv"), Path.Combine(dir, "missing"));
+            // A history file that is listed but cannot be opened: on Windows one held open exclusively
+            // (as another program might), elsewhere a link to nothing.
+            string bad = Path.Combine(dir, "jobs", "jobs-2000-01.tsv");
+            FileStream locked = null;
+            if (OperatingSystem.IsWindows()) locked = new FileStream(bad, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            else File.CreateSymbolicLink(bad, Path.Combine(dir, "missing"));
 
             JobStore reloaded = new JobStore(dir, true);
-            reloaded.Load(36500);
+            try { reloaded.Load(36500); }
+            finally { if (locked != null) locked.Dispose(); }
             Check(reloaded.Loaded, "loading finishes");
             Equal(1, All(reloaded).Count, "jobs from the readable file are kept");
             Check(reloaded.LoadError != null && reloaded.LoadError.StartsWith("1 stored history file"),
@@ -568,6 +591,25 @@ namespace PrintMonitor
             }
         }
 
+        // Monitoring rules are written from the README table, so it must list every ID the service uses.
+        private static void EventIdsDocumented()
+        {
+            string dir = AppContext.BaseDirectory;
+            while (dir != null && !File.Exists(Path.Combine(dir, "README.md"))) dir = Path.GetDirectoryName(dir);
+            Check(dir != null, "README.md found above " + AppContext.BaseDirectory);
+            if (dir == null) return;
+            string readme = File.ReadAllText(Path.Combine(dir, "README.md"));
+            int count = 0;
+            foreach (System.Reflection.FieldInfo f in typeof(EventIds).GetFields())
+            {
+                int id = (int)f.GetValue(null);
+                if (id == EventIds.None) continue;
+                count++;
+                Check(readme.Contains("| " + id + " |"), "README alert table has no row for event " + id + " (EventIds." + f.Name + ")");
+            }
+            Check(count >= 10, "found the event IDs by reflection (" + count + ")");
+        }
+
         private static void DashboardUrl()
         {
             Equal("http://printsrv01:8088/", Settings.BuildDashboardUrl(false, "PRINTSRV01", 8088), "HTTP");
@@ -582,7 +624,9 @@ namespace PrintMonitor
         {
             // Every 7 minutes through two years, in zones with northern and southern DST, a 30-minute
             // DST shift (Lord Howe) and a fractional offset without DST (Kolkata).
-            string[] zones = { "America/New_York", "Europe/London", "Australia/Sydney", "Australia/Lord_Howe", "Asia/Kolkata", "UTC" };
+            string[] zones = CanSwitchZones
+                ? new[] { "America/New_York", "Europe/London", "Australia/Sydney", "Australia/Lord_Howe", "Asia/Kolkata", "UTC" }
+                : new[] { TimeZoneInfo.Local.Id }; // Windows: the machine's zone only
             long start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
             long end = new DateTime(2028, 1, 1, 0, 0, 0, DateTimeKind.Utc).Ticks;
             long step = 7 * TimeSpan.TicksPerMinute;

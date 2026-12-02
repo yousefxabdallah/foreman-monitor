@@ -12,13 +12,12 @@
 #
 # The automated tests in tests/ run first; the MSI is only built if they all pass.
 #
-# Usage: ./build-linux.sh [version]      (default 1.0.6)
+# Usage: ./build-linux.sh [version]      (default: the VERSION file)
 set -euo pipefail
 
-VERSION="${1:-1.0.6}"
-[[ "$VERSION" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}$ ]] || { echo "Version must be three numbers, e.g. 1.0.6" >&2; exit 1; }
-
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+VERSION="${1:-$(tr -d '[:space:]' < "$ROOT/VERSION")}"
+[[ "$VERSION" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}$ ]] || { echo "Version must be three numbers, e.g. 1.2.3" >&2; exit 1; }
 STAGE="$ROOT/build/stage"
 DIST="$ROOT/dist"
 MSI="$DIST/PrintMonitor-$VERSION-x64.msi"

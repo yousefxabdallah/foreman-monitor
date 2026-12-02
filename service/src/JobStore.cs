@@ -97,12 +97,16 @@ namespace PrintMonitor
                 catch (Exception ex)
                 {
                     failed++;
-                    Log.Error("Could not read " + f + "; its jobs are missing from the dashboard until the service restarts", ex, EventIds.HistoryUnreadable);
+                    Log.Error("Could not read " + f + "; its jobs are missing from the dashboard until the service restarts", ex, EventIds.None);
                 }
             }
             if (failed > 0)
+            {
                 _loadError = failed + " stored history file(s) could not be read, so some past jobs are missing. " +
                     "See the service log in " + Path.GetDirectoryName(_dir) + "\\logs.";
+                Log.Error("Some stored print history could not be read at startup, so some past jobs are missing " +
+                    "from the dashboard. The service log names each file.", null, EventIds.HistoryUnreadable);
+            }
             loaded.Sort(JobTimeComparer.Instance);
 
             // Drop lines written twice (a batch retried after a partial write).
@@ -232,15 +236,18 @@ namespace PrintMonitor
 
             // Delete monthly files that lie entirely before the cutoff month.
             string keepFrom = "jobs-" + cutoff.ToString("yyyy-MM", Inv) + ".tsv";
+            bool deleteFailed = false;
             foreach (string f in Directory.GetFiles(_dir, "jobs-*.tsv"))
             {
                 string name = Path.GetFileName(f);
                 if (string.CompareOrdinal(name.ToLowerInvariant(), keepFrom) < 0)
                 {
                     try { File.Delete(f); Log.Info("Retention: deleted " + name); }
-                    catch (Exception ex) { Log.Error("Retention: could not delete " + name, ex); }
+                    catch (Exception ex) { Log.Error("Retention: could not delete " + name, ex, EventIds.None); deleteFailed = true; }
                 }
             }
+            if (deleteFailed)
+                Log.Error("Retention could not delete some old history files; it retries every 6 hours. The service log names each file.", null);
             if (removed > 0) Log.Info("Retention: dropped " + removed + " job(s) older than " + retentionDays + " days from memory.");
         }
 

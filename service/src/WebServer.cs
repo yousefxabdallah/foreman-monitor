@@ -164,6 +164,7 @@ namespace PrintMonitor
             if (IsAllowed(user)) return true;
 
             // An open dashboard tab makes several requests a minute; log each denied account once an hour.
+            // This limits the log FILE. Log's own hourly limit only covers the Application log, so both are needed.
             bool logIt;
             DateTime now = DateTime.UtcNow;
             lock (_sidLock)

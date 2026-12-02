@@ -11,7 +11,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <Version Condition="'$(Version)' == ''">1.0.6</Version>
+    <!-- The version lives in VERSION at the repository root; build-linux.sh can override it. -->
+    <Version Condition="'$(Version)' == ''">$([System.IO.File]::ReadAllText($([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'VERSION'))).Trim())</Version>
     <Company>Yousef Abdallah</Company>
     <Product>Print Monitor</Product>
     <AssemblyTitle>Print Monitor service</AssemblyTitle>

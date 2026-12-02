@@ -16,9 +16,9 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 ## 1. Download
 
-Download **PrintMonitor-1.0.6-x64.msi** from this repository's **Releases** page, or straight from the
-[`releases` folder](releases/PrintMonitor-1.0.6-x64.msi). Its SHA-256 checksum is in the `.sha256` file
-next to it.
+Download the latest `PrintMonitor-<version>-x64.msi` from this repository's **Releases** page, or from the
+[`releases` folder](releases/). Its SHA-256 checksum is in the `.sha256` file next to it. The commands
+below use `<version>`: put in the version from the file name you downloaded.
 
 The MSI is **not code-signed**, so Windows SmartScreen may warn when you run it by hand. Installing a newer
 version upgrades in place and keeps settings and history. Windows Installer refuses to install an older
@@ -29,7 +29,7 @@ version over a newer one.
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.6-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-<version>-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
@@ -45,7 +45,7 @@ Server admins can open the dashboard without setting anything. To also let in pe
 the print server, such as help-desk staff, list their group alongside Administrators:
 
 ```
-msiexec /i PrintMonitor-1.0.6-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-<version>-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 The installer:
@@ -65,7 +65,7 @@ reads new events every 30 seconds.
 Administrators (or is owned by another account), setup doesn't trust it. It renames the folder to
 `PrintMonitor.untrusted-<date>`, starts fresh, and logs this. If the folder was yours, copy what you need back.
 
-**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.6-x64.msi /qn`. This removes
+**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-<version>-x64.msi /qn`. This removes
 the service, program files, firewall rule and Start-menu shortcut. Settings and history stay in
 `C:\ProgramData\PrintMonitor`; delete that folder if you don't need them.
 
@@ -151,6 +151,7 @@ happening is written once an hour, not on every check. Details are always in the
 | 1002 | Error | The dashboard couldn't start (port in use, or HTTPS certificate not bound). Print jobs are still recorded |
 | 1003 | Error | Some stored history couldn't be read at startup |
 | 1004 | Error | The printer list couldn't be read (WMI) |
+| 1005 | Error | Some print events couldn't be read and were skipped, so those jobs aren't counted |
 | 1000 | Error | Any other error |
 | 2001 | Warning | The PrintService Operational log is off, so **nothing is being recorded** |
 | 2002 | Warning | Print jobs are missing: the event log overwrote them before they were read |
@@ -213,7 +214,9 @@ service\wwwroot\                  Dashboard (HTML/CSS/JS, no external libraries)
 service\PrintMonitor.default.ini  Settings template
 tests\                            Automated tests (.NET 8, run by build-linux.sh before every build)
 installer\Package.wxs             MSI definition (service, files, setup step)
-build-linux.sh                    Builds the MSI (.NET 8 SDK + wixl on Linux): ./build-linux.sh <version>
+build-linux.sh                    Runs the tests and builds the MSI (.NET 8 SDK + wixl on Linux)
+VERSION                           The version number: change it here, nowhere else
+.github\workflows\ci.yml          CI: builds on Linux, then installs and checks the MSI on Windows
 releases\                         Built MSIs
 ```
 

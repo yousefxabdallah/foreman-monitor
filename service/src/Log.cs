@@ -10,7 +10,12 @@ using System.Text;
 
 namespace PrintMonitor
 {
-    // Event IDs in the Application log. Keep them stable: monitoring rules match on them (see README).
+    // Event IDs in the Application log. Keep them stable: monitoring rules match on them, and the README
+    // table lists every one (a test checks it).
+    // Rule: text sent to the event log must not contain data that changes each time the same fault repeats
+    // (record numbers, file names, counts). The hourly limit works per distinct text, so such text turns a
+    // repeating fault into a flood.
+    // Put the details in a file-only line (EventIds.None) and send one fixed-text summary.
     internal static class EventIds
     {
         public const int None = 0;                 // log file only
@@ -19,6 +24,7 @@ namespace PrintMonitor
         public const int DashboardFailed = 1002;   // the dashboard could not start (retried every minute)
         public const int HistoryUnreadable = 1003; // stored history could not be read at startup
         public const int InventoryFailed = 1004;   // the printer list (WMI) could not be read
+        public const int EventsUnreadable = 1005;  // print events could not be parsed and were skipped
         public const int Warning = 2000;           // any other warning
         public const int LogDisabled = 2001;       // the PrintService Operational log is off: not collecting
         public const int JobsMissing = 2002;       // the event log overwrote events before they were read

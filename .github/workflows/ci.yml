@@ -1,0 +1,66 @@
+# Builds the MSI on Linux exactly as releases are built, then installs and checks it on Windows.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Tests and MSI (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Install wixl and msitools
+        run: sudo apt-get update && sudo apt-get install -y wixl msitools
+      - name: Run tests and build the MSI
+        run: ./build-linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: msi
+          path: dist/*.msi
+          if-no-files-found: error
+
+  windows:
+    name: Tests, install and checks (Windows)
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Use US Eastern time (the tests need a zone with daylight saving time)
+        run: tzutil /s "Eastern Standard Time"
+      - name: Run tests on Windows
+        run: dotnet run --project tests/PrintMonitor.Tests.csproj -c Release
+      - uses: actions/download-artifact@v4
+        with:
+          name: msi
+          path: msi
+      - name: Install the MSI and check it end to end
+        shell: powershell
+        run: |
+          $msi = (Get-ChildItem msi\*.msi | Select-Object -First 1).FullName
+          & .github\windows-smoke-test.ps1 -Msi $msi
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-logs
+          path: ${{ runner.temp }}/printmonitor-logs
+          if-no-files-found: ignore

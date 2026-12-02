@@ -83,12 +83,13 @@ namespace PrintMonitor
                     Log.Warn("Could not check whether the PrintService Operational log is enabled: " + ex.Message);
                 }
                 bool enabled = enabledState != 0;
+                string disabledMessage = "The PrintService Operational log is disabled on " + _settings.ServerDisplayName +
+                    ", so new print jobs are not being recorded. Repair Print Monitor (Programs and Features), or run: " +
+                    "wevtutil sl Microsoft-Windows-PrintService/Operational /e:true";
                 int previousState;
                 lock (_sync) { previousState = _logEnabled; _logEnabled = enabledState; }
                 if (enabledState == 0 && previousState != 0)
-                    Log.Warn("The PrintService Operational log is disabled on " + _settings.ServerDisplayName +
-                        ", so new print jobs are not being recorded. Repair Print Monitor, or run: " +
-                        "wevtutil sl Microsoft-Windows-PrintService/Operational /e:true", EventIds.LogDisabled);
+                    Log.Warn(disabledMessage, EventIds.LogDisabled);
                 else if (enabledState == 1 && previousState == 0)
                     Log.Info("The PrintService Operational log is enabled again; print jobs are being recorded.", EventIds.LogEnabled);
 
@@ -112,10 +113,7 @@ namespace PrintMonitor
                 lock (_sync)
                 {
                     _lastSuccessUtc = DateTime.UtcNow;
-                    _lastError = enabled ? null :
-                        "The PrintService Operational log is disabled on " + _settings.ServerDisplayName +
-                        ", so new print jobs are not being recorded. Repair Print Monitor (Programs and Features), or run: " +
-                        "wevtutil sl Microsoft-Windows-PrintService/Operational /e:true";
+                    _lastError = enabled ? null : disabledMessage;
                 }
                 if (_failing)
                 {
@@ -151,7 +149,7 @@ namespace PrintMonitor
             List<PrintJob> batch = new List<PrintJob>();
             long lastId = _lastRecordId;
             long lastTicks = _lastEventTicks;
-            int total = 0;
+            int total = 0, unreadable = 0;
 
             using (EventLogReader reader = new EventLogReader(query))
             {
@@ -194,7 +192,10 @@ namespace PrintMonitor
                             }
                             catch (Exception ex)
                             {
-                                Log.Error("Skipped unreadable event record " + rid, ex);
+                                // Log file only: the record number makes every message unique, so these would
+                                // bypass the event log's hourly limit. One summary event is written below.
+                                Log.Error("Skipped unreadable event record " + rid, ex, EventIds.None);
+                                unreadable++;
                             }
                         }
                     }
@@ -213,6 +214,13 @@ namespace PrintMonitor
             total += batch.Count;
             Commit(batch, lastId, lastTicks);
             if (total > 0) Log.Info("Collected " + total + " print job(s); last event record " + lastId + ".");
+            if (unreadable > 0)
+            {
+                Log.Info(unreadable + " print event(s) could not be read in this check.");
+                // Fixed text, so a format change that breaks every event raises one alert an hour, not one per job.
+                Log.Error("Some print events could not be read and were skipped, so those print jobs are not counted. " +
+                    "The service log lists each one.", null, EventIds.EventsUnreadable);
+            }
         }
 
         private void Commit(List<PrintJob> batch, long lastId, long lastTicks)
