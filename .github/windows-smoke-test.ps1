@@ -142,7 +142,16 @@ $arp = Get-ArpEntries
 Check ($arp.Count -eq 1) "exactly one Print Monitor entry in Programs and Features (found $($arp.Count))"
 if ($arp.Count -eq 1) {
     Check ($arp[0].PSObject.Properties['DisplayVersion'] -and $arp[0].DisplayVersion -eq $version) "Programs and Features shows version $version"
-    Check ($arp[0].PSObject.Properties['DisplayIcon'] -and $arp[0].DisplayIcon -match 'PrintMonitor\.ico') 'Programs and Features shows the Print Monitor icon'
+}
+# Windows Installer keeps an MSI's Programs and Features icon (ARPPRODUCTICON) in its own product
+# registration as ProductIcon, not as DisplayIcon in the Uninstall key.
+$product = @(Get-ItemProperty 'HKLM:\SOFTWARE\Classes\Installer\Products\*' -ErrorAction SilentlyContinue |
+    Where-Object { $_.PSObject.Properties['ProductName'] -and $_.ProductName -eq 'Print Monitor' })
+$productIcon = if ($product.Count -eq 1 -and $product[0].PSObject.Properties['ProductIcon']) { $product[0].ProductIcon } else { '' }
+Check ($productIcon -match 'PrintMonitor\.ico$' -and (Test-Path $productIcon)) "Programs and Features shows the Print Monitor icon ($productIcon)"
+if (-not ($productIcon -match 'PrintMonitor\.ico$')) {
+    Write-Host 'Installer product registration:'; $product | Format-List | Out-String | Write-Host
+    Write-Host 'Uninstall entry:'; $arp | Format-List | Out-String | Write-Host
 }
 
 # ---------- dashboard and sign-in ----------
