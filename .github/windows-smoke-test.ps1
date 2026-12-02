@@ -107,10 +107,25 @@ Check ($csv.Code -eq 200 -and $csv.Body -match [regex]::Escape($printer)) 'CSV e
 
 # ---------- alerts in the Application log ----------
 # Turning the PrintService log off must raise event 2001; turning it back on, 3003.
+function Show-AlertDiagnostics {
+    Write-Host "PrintService Operational log enabled: $((Get-WinEvent -ListLog 'Microsoft-Windows-PrintService/Operational').IsEnabled)"
+    Write-Host 'PrintMonitor events in the Application log:'
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'PrintMonitor' } -ErrorAction SilentlyContinue |
+        ForEach-Object { Write-Host ("  {0:HH:mm:ss} {1} {2}: {3}" -f $_.TimeCreated, $_.Id, $_.LevelDisplayName, (($_.Message -split "`n")[0])) }
+    Write-Host 'Service log (last 40 lines):'
+    Get-ChildItem (Join-Path $env:ProgramData 'PrintMonitor\logs\*.log') -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 40 } |
+        ForEach-Object { Write-Host "  $_" }
+}
+
+$before = $failures.Count
 wevtutil sl Microsoft-Windows-PrintService/Operational /e:false
+Write-Host "wevtutil disable exit code: $LASTEXITCODE"
 Check (Wait-Until { (Get-AppEvents 2001).Count -ge 1 } 120) 'event 2001 when the PrintService log is turned off'
 wevtutil sl Microsoft-Windows-PrintService/Operational /e:true
+Write-Host "wevtutil enable exit code: $LASTEXITCODE"
 Check (Wait-Until { (Get-AppEvents 3003).Count -ge 1 } 120) 'event 3003 when it is turned back on'
+if ($failures.Count -gt $before) { Show-AlertDiagnostics }
 
 # ---------- logs ----------
 $serviceLogs = Join-Path $env:ProgramData 'PrintMonitor\logs'
