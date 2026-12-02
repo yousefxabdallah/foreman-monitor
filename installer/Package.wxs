@@ -65,6 +65,9 @@
           <Component Id="DefaultSettings" Guid="*" Win64="yes">
             <File Id="DefaultIni" Name="PrintMonitor.default.ini" Source="$(var.StageDir)/PrintMonitor.default.ini" KeyPath="yes" />
           </Component>
+          <Component Id="AppIcon" Guid="*" Win64="yes">
+            <File Id="PrintMonitorIco" Name="PrintMonitor.ico" Source="$(var.StageDir)/PrintMonitor.ico" KeyPath="yes" />
+          </Component>
           <Component Id="Readme" Guid="*" Win64="yes">
             <File Id="ReadmeMd" Name="README.md" Source="$(var.StageDir)/README.md" KeyPath="yes" />
           </Component>
@@ -87,6 +90,7 @@
       <ComponentRef Id="ServiceExe" />
       <ComponentRef Id="ServiceExeConfig" />
       <ComponentRef Id="DefaultSettings" />
+      <ComponentRef Id="AppIcon" />
       <ComponentRef Id="Readme" />
       <ComponentRef Id="WebIndex" />
       <ComponentRef Id="WebScript" />

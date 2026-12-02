@@ -31,7 +31,7 @@ echo "==> Building PrintMonitor.exe $VERSION"
 rm -rf "$STAGE"; mkdir -p "$STAGE" "$DIST"
 dotnet build "$ROOT/service/PrintMonitor.csproj" -c Release -o "$STAGE" "-p:Version=$VERSION" --nologo
 cp "$ROOT/README.md" "$STAGE/"
-for f in PrintMonitor.exe PrintMonitor.exe.config PrintMonitor.default.ini README.md \
+for f in PrintMonitor.exe PrintMonitor.exe.config PrintMonitor.default.ini PrintMonitor.ico README.md \
          wwwroot/index.html wwwroot/app.js wwwroot/app.css; do
   [[ -f "$STAGE/$f" ]] || { echo "Build output is missing $f" >&2; exit 1; }
 done

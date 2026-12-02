@@ -12,7 +12,7 @@ Set-StrictMode -Version Latest
 $version = (Get-Content (Join-Path $PSScriptRoot '..\VERSION') -Raw).Trim()
 $url = "http://$($env:COMPUTERNAME.ToLowerInvariant()):8088/"
 $printer = 'CI Test Printer'
-$shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Print Monitor dashboard.url'
+$shortcut = Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\Print Monitor Dashboard.url'
 $failures = New-Object System.Collections.Generic.List[string]
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 
@@ -86,6 +86,9 @@ Check ((Get-WinEvent -ListLog 'Microsoft-Windows-PrintService/Operational').IsEn
 Check ([System.Diagnostics.EventLog]::SourceExists('PrintMonitor')) 'setup registered the PrintMonitor event source'
 Check ([bool](Get-NetFirewallRule -DisplayName 'Print Monitor dashboard' -ErrorAction SilentlyContinue)) 'setup added the firewall rule'
 Check ((Test-Path $shortcut) -and ((Get-Content $shortcut -Raw) -match [regex]::Escape("URL=$url"))) "Start-menu shortcut opens $url"
+Check ((Get-Item $shortcut).Name -ceq 'Print Monitor Dashboard.url') 'shortcut is named "Print Monitor Dashboard"'
+$icon = Join-Path $env:ProgramFiles 'PrintMonitor\PrintMonitor.ico'
+Check ((Test-Path $icon) -and ((Get-Content $shortcut -Raw) -match [regex]::Escape("IconFile=$icon"))) 'shortcut uses the installed Print Monitor icon'
 
 # ---------- dashboard and sign-in ----------
 Check (Wait-Until { (Invoke-Dashboard 'api/status' $false).Code -eq 401 } 90) 'dashboard asks for Windows sign-in (401 without credentials)'

@@ -49,7 +49,7 @@ namespace PrintMonitor
                 Run("Settings.Load parses, clamps and matches ignore patterns", SettingsLoad);
                 Run("LocalClock equals ToLocalTime across DST in several zones", LocalClockZones);
                 Run("Log writes warnings and errors to the event log, once an hour each", LogEvents);
-                Run("Dashboard URL uses the right scheme, host and port", DashboardUrl);
+                Run("Dashboard URL and Start-menu shortcut contents", DashboardUrl);
                 Run("Every event ID is documented in the README", EventIdsDocumented);
             }
             finally
@@ -616,6 +616,9 @@ namespace PrintMonitor
             Equal("https://printsrv01.contoso.com:8443/", Settings.BuildDashboardUrl(true, "PRINTSRV01.contoso.com", 8443), "HTTPS");
             Settings s = Settings.Load("missing.ini", ".");
             Equal("http://" + Environment.MachineName.ToLowerInvariant() + ":8088/", s.DashboardUrl(), "default settings use the short machine name");
+            Equal("[InternetShortcut]\r\nURL=http://printsrv01:8088/\r\nIconFile=C:\\Program Files\\PrintMonitor\\PrintMonitor.ico\r\nIconIndex=0\r\n",
+                Settings.DashboardShortcut("http://printsrv01:8088/", "C:\\Program Files\\PrintMonitor\\PrintMonitor.ico"),
+                "Start-menu shortcut is a web link with the installed icon");
         }
 
         // ---------- LocalClock ----------

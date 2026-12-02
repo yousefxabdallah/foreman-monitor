@@ -7,7 +7,7 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 - **Runs on:** Windows Server 2016 or later (64-bit) with the Print Server role. It uses the
   .NET Framework 4.6.2+ that is built into those versions, so it needs no other prerequisites.
-- **Dashboard:** `http://<print-server>:8088/`, or the **Print Monitor dashboard** shortcut in the Start
+- **Dashboard:** `http://<print-server>:8088/`, or the **Print Monitor Dashboard** shortcut in the Start
   menu on the server. Users sign in with their Windows account, and only `AllowedGroups` can open it.
 - **Alerts:** problems are written to the Windows Application log with fixed event IDs, so monitoring
   tools can alert on them (see *Alerts*).
@@ -54,8 +54,8 @@ The installer:
 - creates `C:\ProgramData\PrintMonitor` for settings, history and logs, limited to SYSTEM and Administrators;
 - enables the `Microsoft-Windows-PrintService/Operational` event log, which is **off by default**;
 - adds the firewall rule **Print Monitor dashboard** for the port (Domain and Private networks);
-- adds a **Print Monitor dashboard** shortcut to the Start menu for all users, which opens the dashboard
-  in the browser (it follows the port in the settings each time setup runs);
+- adds a **Print Monitor Dashboard** shortcut (with the Print Monitor icon) to the Start menu for all
+  users, which opens the dashboard in the browser (it follows the port in the settings each time setup runs);
 - registers the **PrintMonitor** event source, so problems show up in the Windows Application log.
 
 On first start the service imports whatever print history is still in the event log. From then on it

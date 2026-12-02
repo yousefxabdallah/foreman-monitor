@@ -32,6 +32,7 @@
   <ItemGroup>
     <None Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
     <None Update="PrintMonitor.default.ini" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="PrintMonitor.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

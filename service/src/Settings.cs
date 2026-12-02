@@ -70,6 +70,12 @@ namespace PrintMonitor
             return BuildDashboardUrl(UseHttps, host, Port);
         }
 
+        // Contents of the Start-menu shortcut: a web link (.url) with the program's icon.
+        internal static string DashboardShortcut(string url, string iconFile)
+        {
+            return "[InternetShortcut]\r\nURL=" + url + "\r\nIconFile=" + iconFile + "\r\nIconIndex=0\r\n";
+        }
+
         internal static string BuildDashboardUrl(bool https, string host, int port)
         {
             return (https ? "https" : "http") + "://" + host.ToLowerInvariant() + ":" +

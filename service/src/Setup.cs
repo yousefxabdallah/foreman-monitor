@@ -20,7 +20,7 @@ namespace PrintMonitor
     internal static class Setup
     {
         public const string FirewallRuleName = "Print Monitor dashboard";
-        public const string ShortcutName = "Print Monitor dashboard.url";
+        public const string ShortcutName = "Print Monitor Dashboard.url";
 
         // All Users Start menu: C:\ProgramData\Microsoft\Windows\Start Menu\Programs
         private static string ShortcutPath
@@ -186,7 +186,10 @@ namespace PrintMonitor
             string url = settings.DashboardUrl();
             try
             {
-                File.WriteAllText(ShortcutPath, "[InternetShortcut]\r\nURL=" + url + "\r\n", new UTF8Encoding(false));
+                // Deleted first: Windows keeps an existing file's name, so writing over the old
+                // "Print Monitor dashboard.url" would not change its capitalisation.
+                if (File.Exists(ShortcutPath)) File.Delete(ShortcutPath);
+                File.WriteAllText(ShortcutPath, Settings.DashboardShortcut(url, Path.Combine(baseDir, "PrintMonitor.ico")), new UTF8Encoding(false));
                 Log.Info("Start-menu shortcut '" + Path.GetFileNameWithoutExtension(ShortcutName) + "' opens " + url + ".");
             }
             catch (Exception ex)
