@@ -237,6 +237,8 @@ namespace PrintMonitor
             w.Name("lastPoll").Utc(_collector.LastPollUtc);
             w.Name("lastSuccess").Utc(_collector.LastSuccessUtc);
             w.Prop("collectorError", _collector.LastError);
+            w.Prop("collectorWarning", _collector.LastWarning);
+            w.Prop("historyError", _store.LoadError);
             w.Name("inventoryRefreshed").Utc(_inventory.LastRefreshUtc);
             w.Prop("inventoryError", _inventory.LastError);
             w.Prop("printersOnServer", _inventory.Snapshot().Count);
@@ -381,17 +383,30 @@ namespace PrintMonitor
             return w.ToString();
         }
 
+        // Newest first. Counts every match but copies out only the page it returns, so a wide
+        // range does not allocate a list of every matching job on each refresh.
         public string Jobs(ReportQuery q, int limit)
         {
-            List<PrintJob> jobs = Select(q, true);
+            List<PrintJob> page = new List<PrintJob>(Math.Min(limit, 1024));
+            int total = 0;
+            _store.Read(delegate(List<PrintJob> all)
+            {
+                int start = JobStore.LowerBound(all, q.FromTicks);
+                for (int i = JobStore.LowerBound(all, q.ToTicks) - 1; i >= start; i--)
+                {
+                    PrintJob job = all[i];
+                    if (!q.Matches(job) || !q.MatchesText(job)) continue;
+                    total++;
+                    if (page.Count < limit) page.Add(job);
+                }
+            });
+
             JsonWriter w = new JsonWriter();
             w.BeginObject();
-            w.Prop("total", jobs.Count);
+            w.Prop("total", total);
             w.Name("items").BeginArray();
-            int written = 0;
-            for (int i = jobs.Count - 1; i >= 0 && written < limit; i--, written++)
+            foreach (PrintJob j in page)
             {
-                PrintJob j = jobs[i];
                 w.BeginObject();
                 w.Name("time").UtcTicks(j.TimeUtcTicks);
                 w.Prop("printer", j.Printer);

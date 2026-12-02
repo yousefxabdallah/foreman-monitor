@@ -34,6 +34,7 @@ namespace PrintMonitor
         private readonly string _dir;
         private readonly bool _multiply;
         private volatile bool _loaded;
+        private volatile string _loadError;
 
         public JobStore(string dataDirectory, bool multiplyByCopies)
         {
@@ -43,6 +44,9 @@ namespace PrintMonitor
         }
 
         public bool Loaded { get { return _loaded; } }
+
+        // Set when some stored history could not be read at startup; null when it all loaded.
+        public string LoadError { get { return _loadError; } }
 
         public int Count
         {
@@ -54,29 +58,51 @@ namespace PrintMonitor
             }
         }
 
+        // Never throws: a file that cannot be read is skipped and reported (LoadError), so one bad
+        // file cannot hide the rest of the history or leave the dashboard waiting for it forever.
         public void Load(int retentionDays)
         {
             long cutoff = DateTime.UtcNow.AddDays(-retentionDays).Ticks;
             List<PrintJob> loaded = new List<PrintJob>();
-            string[] files = Directory.GetFiles(_dir, "jobs-*.tsv");
+            string[] files = new string[0];
+            int bad = 0, failed = 0;
+            try
+            {
+                files = Directory.GetFiles(_dir, "jobs-*.tsv");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Could not list stored print history in " + _dir, ex);
+                _loadError = "Stored print history in " + _dir + " could not be read: " + ex.Message;
+            }
             Array.Sort(files, StringComparer.OrdinalIgnoreCase);
-            int bad = 0;
             foreach (string f in files)
             {
-                using (FileStream fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                using (StreamReader r = new StreamReader(fs, Encoding.UTF8))
+                try
                 {
-                    string line;
-                    while ((line = r.ReadLine()) != null)
+                    using (FileStream fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    using (StreamReader r = new StreamReader(fs, Encoding.UTF8))
                     {
-                        if (line.Length == 0 || line[0] == '#') continue;
-                        PrintJob j = ParseLine(line);
-                        if (j == null) { bad++; continue; }
-                        if (j.TimeUtcTicks < cutoff) continue;
-                        loaded.Add(j);
+                        string line;
+                        while ((line = r.ReadLine()) != null)
+                        {
+                            if (line.Length == 0 || line[0] == '#') continue;
+                            PrintJob j = ParseLine(line);
+                            if (j == null) { bad++; continue; }
+                            if (j.TimeUtcTicks < cutoff) continue;
+                            loaded.Add(j);
+                        }
                     }
                 }
+                catch (Exception ex)
+                {
+                    failed++;
+                    Log.Error("Could not read " + f + "; its jobs are missing from the dashboard until the service restarts", ex);
+                }
             }
+            if (failed > 0)
+                _loadError = failed + " stored history file(s) could not be read, so some past jobs are missing. " +
+                    "See the service log in " + Path.GetDirectoryName(_dir) + "\\logs.";
             loaded.Sort(JobTimeComparer.Instance);
 
             // Drop lines written twice (a batch retried after a partial write).

@@ -204,6 +204,8 @@
     const stale = !s.lastSuccess || (Date.now() - new Date(s.lastSuccess).getTime()) > Math.max(180, s.pollSeconds * 4) * 1000;
 
     if (s.collectorError) alerts.push({ kind: 'bad', text: s.collectorError });
+    if (s.collectorWarning) alerts.push({ kind: 'warn', text: s.collectorWarning });
+    if (s.historyError) alerts.push({ kind: 'warn', text: s.historyError });
     if (s.inventoryError) alerts.push({ kind: 'warn', text: s.inventoryError });
     if (!s.loaded) alerts.push({ kind: 'info', text: 'Loading stored print history… totals will fill in shortly.' });
     if (s.documentNamesHidden) {

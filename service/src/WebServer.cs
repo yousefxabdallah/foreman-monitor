@@ -29,6 +29,7 @@ namespace PrintMonitor
         private readonly object _sidLock = new object();
         private readonly Dictionary<string, SecurityIdentifier> _sidCache = new Dictionary<string, SecurityIdentifier>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _sidWarned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, DateTime> _deniedLogged = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
 
         public WebServer(Settings settings, Reports reports)
         {
@@ -158,7 +159,17 @@ namespace PrintMonitor
             userName = user.Identity.Name;
             if (IsAllowed(user)) return true;
 
-            Log.Warn("Dashboard access denied for " + userName + " (not in AllowedGroups: " + string.Join(", ", _settings.AllowedGroups) + ").");
+            // An open dashboard tab makes several requests a minute; log each denied account once an hour.
+            bool logIt;
+            DateTime now = DateTime.UtcNow;
+            lock (_sidLock)
+            {
+                DateTime last;
+                logIt = !_deniedLogged.TryGetValue(userName, out last) || (now - last).TotalHours >= 1;
+                if (logIt) _deniedLogged[userName] = now;
+            }
+            if (logIt)
+                Log.Warn("Dashboard access denied for " + userName + " (not in AllowedGroups: " + string.Join(", ", _settings.AllowedGroups) + ").");
             Send(ctx.Response, 403, "text/html; charset=utf-8",
                 "<!doctype html><meta charset=\"utf-8\"><title>Access denied</title>" +
                 "<p>Your account (" + WebUtilityEncode(userName) +

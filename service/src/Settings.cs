@@ -1,4 +1,4 @@
-// Print Monitor - settings loaded from PrintMonitor.ini (next to the .exe).
+// Print Monitor - settings loaded from %ProgramData%\PrintMonitor\PrintMonitor.ini (see ConfigFile).
 // Written for the C# 5 compiler that ships with .NET Framework 4.x.
 using System;
 using System.Collections.Generic;

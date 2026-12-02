@@ -29,6 +29,7 @@ namespace PrintMonitor
         private DateTime _lastPollUtc = DateTime.MinValue;
         private DateTime _lastSuccessUtc = DateTime.MinValue;
         private string _lastError;
+        private string _lastWarning;
         private int _logEnabled = -1; // -1 unknown, 0 disabled, 1 enabled
         private long _jobsCollected;
         private bool _busy;
@@ -46,6 +47,8 @@ namespace PrintMonitor
         public DateTime LastPollUtc { get { lock (_sync) { return _lastPollUtc; } } }
         public DateTime LastSuccessUtc { get { lock (_sync) { return _lastSuccessUtc; } } }
         public string LastError { get { lock (_sync) { return _lastError; } } }
+        // Kept until the service restarts: print jobs were lost because the log overwrote them first.
+        public string LastWarning { get { lock (_sync) { return _lastWarning; } } }
         public int LogEnabled { get { lock (_sync) { return _logEnabled; } } }
         public long JobsCollected { get { lock (_sync) { return _jobsCollected; } } }
         public bool Busy { get { lock (_sync) { return _busy; } } }
@@ -92,7 +95,11 @@ namespace PrintMonitor
                     floorTicks = _lastEventTicks;
                     _lastRecordId = 0;
                 }
-                if (newest > _lastRecordId) ReadNew(session, floorTicks, newest);
+                if (newest > _lastRecordId)
+                {
+                    if (_lastRecordId > 0) CheckForOverwrittenEvents(session);
+                    ReadNew(session, floorTicks, newest);
+                }
 
                 lock (_sync)
                 {
@@ -227,6 +234,36 @@ namespace PrintMonitor
                 job.Copies = info.Copies;
                 job.Color = info.Color;
             }
+        }
+
+        // Record IDs are sequential, so if the oldest record left in the log is past the next one we
+        // expected, the log wrapped and overwrote events before they were read (the service was stopped
+        // too long, or the log is too small for the print volume). Those jobs cannot be recovered;
+        // say so instead of showing silently low totals.
+        private void CheckForOverwrittenEvents(EventLogSession session)
+        {
+            EventLogQuery q = new EventLogQuery(LogName, PathType.LogName);
+            if (session != null) q.Session = session;
+            long oldest;
+            DateTime oldestTime;
+            using (EventLogReader r = new EventLogReader(q))
+            using (EventRecord e = r.ReadEvent())
+            {
+                if (e == null || !e.RecordId.HasValue) return;
+                oldest = e.RecordId.Value;
+                oldestTime = e.TimeCreated.HasValue ? e.TimeCreated.Value.ToLocalTime() : DateTime.Now;
+            }
+            if (oldest <= _lastRecordId + 1) return;
+
+            string since = _lastEventTicks > 0
+                ? new DateTime(_lastEventTicks, DateTimeKind.Utc).ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv)
+                : "the previous check";
+            string message = "Print jobs between " + since + " and " + oldestTime.ToString("yyyy-MM-dd HH:mm", Inv) +
+                " are missing: the PrintService Operational log overwrote " + (oldest - _lastRecordId - 1).ToString(Inv) +
+                " event record(s) before Print Monitor read them. If this happens again, make the log bigger " +
+                "(reinstall with EVENTLOGSIZEMB) or keep the service running.";
+            Log.Warn(message);
+            lock (_sync) { _lastWarning = message; }
         }
 
         private static bool IsLogEnabled(EventLogSession session)

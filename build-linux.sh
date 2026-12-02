@@ -46,6 +46,11 @@ num() { awk -F'\t' -v a="$1" '$1==a {print $3}' <<<"$seq"; }
 (( $(num InstallServices) < $(num ConfigurePrintMonitor) && $(num ConfigurePrintMonitor) < $(num StartServices) )) \
   || { echo "ConfigurePrintMonitor is mis-sequenced" >&2; exit 1; }
 msiinfo export "$MSI" Property | tr -d '\r' | grep -q "^ProductVersion	$VERSION$" || { echo "ProductVersion wrong" >&2; exit 1; }
+# The two SQL patches above fail silently if wixl ever renames the rows; make sure they landed.
+msiinfo export "$MSI" ServiceInstall | tr -d '\r' | awk -F'\t' '$1=="PrintMonitorService" && $6==32769 {ok=1} END {exit !ok}' \
+  || { echo "ServiceInstall ErrorControl patch did not apply" >&2; exit 1; }
+msiinfo export "$MSI" File | tr -d '\r' | awk -F'\t' -v v="$VERSION.0" '$1=="PrintMonitorExe" && $5==v {ok=1} END {exit !ok}' \
+  || { echo "PrintMonitor.exe file-version patch did not apply" >&2; exit 1; }
 
 echo
 echo "Built $MSI"
