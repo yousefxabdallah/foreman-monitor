@@ -41,17 +41,24 @@ version over a newer one.
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.3-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.3-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
 |---|---|---|
-| `ALLOWEDGROUPS` | `BUILTIN\Administrators` | Who may open the dashboard: groups, users or SIDs, comma-separated. `*` = any signed-in domain user |
+| `ALLOWEDGROUPS` | `BUILTIN\Administrators` | Who may open the dashboard: groups, users or SIDs, comma-separated. `*` = any signed-in domain user. The default is the print server's own Administrators group, which on a domain-joined server includes Domain Admins |
 | `PORT` | `8088` | Dashboard port |
 | `LOGDOCUMENTNAMES` | *(off)* | `1` turns on the *Allow job name in event logs* policy so document titles are recorded (see Privacy) |
 | `EVENTLOGSIZEMB` | `100` | Minimum size of the PrintService Operational event log |
 
 If you leave `PORT` or `ALLOWEDGROUPS` out, the current settings are kept, so upgrades never reset them.
+
+Server admins can open the dashboard without setting anything. To also let in people who aren't admins on
+the print server, such as help-desk staff, list their group alongside Administrators:
+
+```
+msiexec /i PrintMonitor-1.0.3-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+```
 
 The installer:
 - installs to `C:\Program Files\PrintMonitor`;
