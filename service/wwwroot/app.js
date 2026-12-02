@@ -15,6 +15,8 @@
   let status = null;
   let jobs = null;
   let loading = false;
+  let reloadQueued = false;
+  let jobsRequest = 0;
   let jobTimer = 0;
 
   const $ = (id) => document.getElementById(id);
@@ -144,8 +146,10 @@
 
   // ---------- loading ----------
   async function loadAll() {
-    if (loading) return;
+    // A filter or range change during a load must not be lost: run once more when this one ends.
+    if (loading) { reloadQueued = true; return; }
     loading = true;
+    reloadQueued = false;
     $('refresh').disabled = true;
     try {
       const [s, d] = await Promise.all([api('status'), api('dashboard', queryParams())]);
@@ -166,12 +170,16 @@
     } finally {
       loading = false;
       $('refresh').disabled = false;
+      if (reloadQueued) loadAll();
     }
   }
 
   async function loadJobs() {
     const params = queryParams({ q: view.jobSearch, limit: view.jobLimit });
-    jobs = await api('jobs', params);
+    const request = ++jobsRequest;
+    const result = await api('jobs', params);
+    if (request !== jobsRequest) return; // a newer search has been sent; drop this stale answer
+    jobs = result;
     renderJobs();
     const exportParams = queryParams({ q: view.jobSearch });
     $('export').setAttribute('href', 'api/export.csv?' + exportParams.toString());
@@ -435,7 +443,8 @@
     if (!body.length) body.push(el('tr', null, el('td', { colspan: 8, class: 'empty', text: view.jobSearch ? 'No jobs match your search.' : 'No print jobs in this range.' })));
     $('jobs').tBodies[0].replaceChildren(...body);
     $('jobsNote').textContent = jobs.total ? 'Showing ' + fmt(jobs.items.length) + ' of ' + fmt(jobs.total) + ' jobs, newest first' : '';
-    $('moreJobs').hidden = jobs.items.length >= jobs.total;
+    // The server returns at most 5000 jobs; past that, use Export CSV.
+    $('moreJobs').hidden = jobs.items.length >= jobs.total || view.jobLimit >= 5000;
   }
 
   // ---------- wiring ----------

@@ -296,6 +296,8 @@ namespace PrintMonitor
             Log.Info("Set " + key + "=" + value + " in " + path + ".");
         }
 
+        private const int RunTimeoutMs = 120000;
+
         private static int Run(string exe, string arguments)
         {
             try
@@ -307,11 +309,29 @@ namespace PrintMonitor
                 psi.RedirectStandardError = true;
                 using (Process p = Process.Start(psi))
                 {
-                    string output = p.StandardOutput.ReadToEnd();
-                    string error = p.StandardError.ReadToEnd();
-                    p.WaitForExit();
+                    // Read both pipes asynchronously: reading them one after the other can deadlock
+                    // when the tool fills the other pipe, and a blocking read would defeat the timeout.
+                    StringBuilder text = new StringBuilder();
+                    DataReceivedEventHandler collect = delegate(object sender, DataReceivedEventArgs e)
+                    {
+                        if (e.Data != null) lock (text) text.Append(e.Data).Append(' ');
+                    };
+                    p.OutputDataReceived += collect;
+                    p.ErrorDataReceived += collect;
+                    p.BeginOutputReadLine();
+                    p.BeginErrorReadLine();
+                    // This runs inside the MSI; never let a stuck tool hang the install.
+                    if (!p.WaitForExit(RunTimeoutMs))
+                    {
+                        try { p.Kill(); } catch { }
+                        Log.Warn(exe + " " + arguments + " did not finish within " + (RunTimeoutMs / 1000) + " s and was stopped.");
+                        return -1;
+                    }
+                    p.WaitForExit(); // waits for the async readers to finish
+                    string output;
+                    lock (text) output = text.ToString().Trim();
                     if (p.ExitCode != 0)
-                        Log.Warn(exe + " " + arguments + " returned " + p.ExitCode + ": " + (output + " " + error).Trim());
+                        Log.Warn(exe + " " + arguments + " returned " + p.ExitCode + ": " + output);
                     return p.ExitCode;
                 }
             }

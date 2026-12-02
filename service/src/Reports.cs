@@ -116,6 +116,37 @@ namespace PrintMonitor
         }
     }
 
+    // UTC -> local time for runs of time-sorted jobs. DateTime.ToLocalTime looks up the time zone's
+    // rules on every call; this looks them up once per UTC hour and reuses the offset, falling back
+    // to ToLocalTime for any hour in which the offset changes (a DST switch). Not thread-safe: use
+    // one per request.
+    internal sealed class LocalClock
+    {
+        private long _hour = long.MinValue;
+        private long _offset;
+        private bool _steady;
+
+        public DateTime ToLocal(long utcTicks)
+        {
+            long hour = utcTicks / TimeSpan.TicksPerHour;
+            if (hour != _hour)
+            {
+                _hour = hour;
+                long start = hour * TimeSpan.TicksPerHour;
+                _offset = Offset(start);
+                _steady = _offset == Offset(start + TimeSpan.TicksPerHour - 1);
+            }
+            return _steady
+                ? new DateTime(utcTicks + _offset, DateTimeKind.Local)
+                : new DateTime(utcTicks, DateTimeKind.Utc).ToLocalTime();
+        }
+
+        private static long Offset(long utcTicks)
+        {
+            return TimeZoneInfo.Local.GetUtcOffset(new DateTime(utcTicks, DateTimeKind.Utc)).Ticks;
+        }
+    }
+
     internal sealed class Reports
     {
         public static readonly string Version = typeof(Reports).Assembly.GetName().Version.ToString(3);
@@ -147,6 +178,25 @@ namespace PrintMonitor
                 }
             });
             return result;
+        }
+
+        // Job and page totals for a range, without copying the jobs out.
+        private void Totals(ReportQuery q, out long jobs, out long pages)
+        {
+            long j = 0, p = 0;
+            _store.Read(delegate(List<PrintJob> all)
+            {
+                for (int i = JobStore.LowerBound(all, q.FromTicks); i < all.Count; i++)
+                {
+                    PrintJob job = all[i];
+                    if (job.TimeUtcTicks >= q.ToTicks) break;
+                    if (!q.Matches(job)) continue;
+                    j++;
+                    p += job.TotalPages;
+                }
+            });
+            jobs = j;
+            pages = p;
         }
 
         public string Status(string userName)
@@ -198,8 +248,10 @@ namespace PrintMonitor
         public string Dashboard(ReportQuery q)
         {
             List<PrintJob> jobs = Select(q, false);
-            List<PrintJob> previous = Select(q.PreviousPeriod(), false);
+            long prevJobs, prevPages;
+            Totals(q.PreviousPeriod(), out prevJobs, out prevPages);
             Dictionary<string, PrinterInfo> inventory = _inventory.Snapshot();
+            LocalClock clock = new LocalClock();
 
             long pages = 0, bytes = 0, colorPages = 0, monoPages = 0;
             Dictionary<string, Agg> printers = new Dictionary<string, Agg>(StringComparer.OrdinalIgnoreCase);
@@ -231,7 +283,7 @@ namespace PrintMonitor
                 Get(computers, j.Computer).Add(j, j.User);
                 if (j.Computer.Length > 0) Get(userComputers, j.User).Related.Add(j.Computer);
 
-                DateTime local = new DateTime(j.TimeUtcTicks, DateTimeKind.Utc).ToLocalTime();
+                DateTime local = clock.ToLocal(j.TimeUtcTicks);
                 int slot;
                 if (index.TryGetValue(BucketStart(local.Date, bucket), out slot))
                 {
@@ -240,9 +292,6 @@ namespace PrintMonitor
                 }
                 hourPages[local.Hour] += j.TotalPages;
             }
-
-            long prevPages = 0;
-            foreach (PrintJob j in previous) prevPages += j.TotalPages;
 
             // Printers on the server that printed nothing in the range are listed too
             // (unless the view is narrowed to one user or computer).
@@ -278,7 +327,7 @@ namespace PrintMonitor
             w.Prop("computers", computers.Count);
             w.Prop("colorPages", colorPages);
             w.Prop("monoPages", monoPages);
-            w.Prop("previousJobs", previous.Count);
+            w.Prop("previousJobs", prevJobs);
             w.Prop("previousPages", prevPages);
             w.EndObject();
 
@@ -364,13 +413,15 @@ namespace PrintMonitor
 
         public void WriteCsv(ReportQuery q, Stream output)
         {
+            // Copied out first so the store is not locked while a slow client downloads.
             List<PrintJob> jobs = Select(q, true);
-            using (StreamWriter sw = new StreamWriter(output, new UTF8Encoding(true)))
+            LocalClock clock = new LocalClock();
+            using (StreamWriter sw = new StreamWriter(output, new UTF8Encoding(true), 65536))
             {
                 sw.Write("Time,Printer,User,Computer,Document,Pages,Copies,Total pages,Color,Size (bytes),Port,Job ID\r\n");
                 foreach (PrintJob j in jobs)
                 {
-                    DateTime local = new DateTime(j.TimeUtcTicks, DateTimeKind.Utc).ToLocalTime();
+                    DateTime local = clock.ToLocal(j.TimeUtcTicks);
                     sw.Write(local.ToString("yyyy-MM-dd HH:mm:ss", Inv)); sw.Write(',');
                     sw.Write(Csv(j.Printer)); sw.Write(',');
                     sw.Write(Csv(j.User)); sw.Write(',');
@@ -455,6 +506,8 @@ namespace PrintMonitor
             return d.AddDays(1);
         }
 
+        private static readonly char[] CsvSpecial = { ',', '"', '\r', '\n' };
+
         // Quotes a CSV cell and neutralises spreadsheet formulas in user-controlled text.
         private static string Csv(string s)
         {
@@ -462,7 +515,7 @@ namespace PrintMonitor
             char first = s[0];
             if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r')
                 s = "'" + s;
-            if (s.IndexOfAny(new char[] { ',', '"', '\r', '\n' }) >= 0 || s != s.Trim())
+            if (s.IndexOfAny(CsvSpecial) >= 0 || char.IsWhiteSpace(s[0]) || char.IsWhiteSpace(s[s.Length - 1]))
                 return "\"" + s.Replace("\"", "\"\"") + "\"";
             return s;
         }
