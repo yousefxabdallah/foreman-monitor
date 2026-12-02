@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Print Monitor</title>
+  <link rel="stylesheet" href="app.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v4H7zM5 8h14a2 2 0 0 1 2 2v6h-4v4H7v-4H3v-6a2 2 0 0 1 2-2zm4 7v3h6v-3zM17 10.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2z"/></svg>
+      <div>
+        <h1>Print Monitor</h1>
+        <span id="server" class="muted"></span>
+      </div>
+    </div>
+    <div class="controls">
+      <label for="range" class="sr-only">Date range</label>
+      <select id="range">
+        <option value="today">Today</option>
+        <option value="yesterday">Yesterday</option>
+        <option value="7">Last 7 days</option>
+        <option value="30" selected>Last 30 days</option>
+        <option value="thismonth">This month</option>
+        <option value="lastmonth">Last month</option>
+        <option value="90">Last 90 days</option>
+        <option value="thisyear">This year</option>
+        <option value="365">Last 12 months</option>
+        <option value="custom">Custom range</option>
+      </select>
+      <span id="customRange" class="custom" hidden>
+        <input type="date" id="from" aria-label="From date">
+        <span aria-hidden="true">to</span>
+        <input type="date" id="to" aria-label="To date">
+      </span>
+      <button id="refresh" type="button" class="btn">Refresh</button>
+      <span id="health" class="pill" role="status">Connecting…</span>
+    </div>
+  </header>
+
+  <div id="alerts" class="alerts"></div>
+  <div id="filters" class="filters" aria-live="polite"></div>
+
+  <main>
+    <section class="kpis" id="kpis" aria-label="Totals for the selected range"></section>
+
+    <div class="row">
+      <section class="card wide">
+        <div class="card-head">
+          <h2>Pages printed</h2>
+          <span id="trendNote" class="muted"></span>
+        </div>
+        <div id="trend" class="chart"></div>
+      </section>
+      <section class="card narrow">
+        <div class="card-head">
+          <h2>Busiest hours</h2>
+          <span class="muted">pages by hour of day</span>
+        </div>
+        <div id="hours" class="chart small"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Printers</h2>
+        <div class="tools">
+          <label class="check"><input type="checkbox" id="showIdle" checked> Show printers with no prints</label>
+          <label for="printerSearch" class="sr-only">Search printers</label>
+          <input type="search" id="printerSearch" placeholder="Search printers, locations…">
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="printers" class="data">
+          <thead>
+            <tr>
+              <th scope="col" data-key="name">Printer</th>
+              <th scope="col" data-key="status">Status</th>
+              <th scope="col" data-key="pages" class="num">Pages</th>
+              <th scope="col" class="share-col">Share of pages</th>
+              <th scope="col" data-key="jobs" class="num">Jobs</th>
+              <th scope="col" data-key="users" class="num">Users</th>
+              <th scope="col" data-key="colorPages" class="num">Color pages</th>
+              <th scope="col" data-key="queued" class="num">In queue</th>
+              <th scope="col" data-key="lastPrint">Last print</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p id="printersNote" class="muted foot"></p>
+    </section>
+
+    <div class="row">
+      <section class="card half">
+        <div class="card-head">
+          <h2>Top users</h2>
+          <span id="usersNote" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table id="users" class="data">
+            <thead>
+              <tr>
+                <th scope="col">User</th>
+                <th scope="col" class="num">Pages</th>
+                <th scope="col" class="num">Jobs</th>
+                <th scope="col" class="num">Printers</th>
+                <th scope="col">Last print</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <button type="button" class="link more" data-more="users">Show all</button>
+      </section>
+      <section class="card half">
+        <div class="card-head">
+          <h2>Top computers</h2>
+          <span id="computersNote" class="muted"></span>
+        </div>
+        <div class="table-wrap">
+          <table id="computers" class="data">
+            <thead>
+              <tr>
+                <th scope="col">Computer</th>
+                <th scope="col" class="num">Pages</th>
+                <th scope="col" class="num">Jobs</th>
+                <th scope="col" class="num">Users</th>
+                <th scope="col">Last print</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <button type="button" class="link more" data-more="computers">Show all</button>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Print jobs</h2>
+        <div class="tools">
+          <label for="jobSearch" class="sr-only">Search print jobs</label>
+          <input type="search" id="jobSearch" placeholder="Search document, user, computer…">
+          <a id="export" class="btn" href="api/export.csv" download>Export CSV</a>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="jobs" class="data">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Printer</th>
+              <th scope="col">User</th>
+              <th scope="col">Computer</th>
+              <th scope="col">Document</th>
+              <th scope="col" class="num">Pages</th>
+              <th scope="col">Color</th>
+              <th scope="col" class="num">Size</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="foot-row">
+        <span id="jobsNote" class="muted"></span>
+        <button type="button" id="moreJobs" class="btn" hidden>Load more</button>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer" class="muted"></footer>
+</body>
+</html>

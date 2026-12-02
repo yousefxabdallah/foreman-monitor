@@ -1,0 +1,15 @@
+<Project Sdk="WixToolset.Sdk">
+
+  <!-- Builds PrintMonitor.msi (x64) from the files build.ps1 stages in ..\build\stage.
+       The WiX version is pinned in ..\global.json (5.0.2: the last release before the
+       WiX Open Source Maintenance Fee; see README "WiX licensing"). -->
+  <PropertyGroup>
+    <OutputName>PrintMonitor</OutputName>
+    <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <ProductVersion Condition="'$(ProductVersion)' == ''">1.0.0</ProductVersion>
+    <StageDir Condition="'$(StageDir)' == ''">$(MSBuildThisFileDirectory)..\build\stage</StageDir>
+    <DefineConstants>ProductVersion=$(ProductVersion);StageDir=$(StageDir)</DefineConstants>
+  </PropertyGroup>
+
+</Project>

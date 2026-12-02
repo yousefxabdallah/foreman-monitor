@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Print Monitor Windows service. Targets .NET Framework 4.6.2, which is built into
+       Windows Server 2016 and later, so nothing extra is installed on the print server. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net462</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>PrintMonitor</AssemblyName>
+    <RootNamespace>PrintMonitor</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <Version Condition="'$(Version)' == ''">1.0.0</Version>
+    <Company>Gorbel, Inc.</Company>
+    <Product>Print Monitor</Product>
+    <AssemblyTitle>Print Monitor service</AssemblyTitle>
+    <Copyright>Copyright © Gorbel, Inc.</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Reference Include="System.ServiceProcess" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets the .NET SDK build .NET Framework code without Visual Studio or targeting packs. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="PrintMonitor.default.ini" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
