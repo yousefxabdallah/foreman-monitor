@@ -7,8 +7,10 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 - **Runs on:** Windows Server 2016 or later (64-bit) with the Print Server role. It uses the
   .NET Framework 4.6.2+ that is built into those versions, so it needs no other prerequisites.
-- **Dashboard:** `http://<print-server>:8088/`. Users sign in with their Windows account, and only
-  `AllowedGroups` can open it.
+- **Dashboard:** `http://<print-server>:8088/`, or the **Print Monitor dashboard** shortcut in the Start
+  menu on the server. Users sign in with their Windows account, and only `AllowedGroups` can open it.
+- **Alerts:** problems are written to the Windows Application log with fixed event IDs, so monitoring
+  tools can alert on them (see *Alerts*).
 
 ---
 
@@ -64,13 +66,14 @@ Administrators (or is owned by another account), setup doesn't trust it. It rena
 `PrintMonitor.untrusted-<date>`, starts fresh, and logs this. If the folder was yours, copy what you need back.
 
 **Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.6-x64.msi /qn`. This removes
-the service, program files, firewall rule and Start-menu shortcut. Settings and history stay in `C:\ProgramData\PrintMonitor`;
-delete that folder if you don't need them.
+the service, program files, firewall rule and Start-menu shortcut. Settings and history stay in
+`C:\ProgramData\PrintMonitor`; delete that folder if you don't need them.
 
 ## 3. Settings: `C:\ProgramData\PrintMonitor\PrintMonitor.ini`
 
-Restart the service after editing (`Restart-Service PrintMonitor`). If you change `Port`, also repair the
-product (Programs and Features › right-click › Repair) so the firewall rule follows it.
+Restart the service after editing (`Restart-Service PrintMonitor`). If you change `Port` or `UseHttps`,
+also repair the product (Programs and Features › right-click › Repair) so the firewall rule and the
+Start-menu shortcut follow it.
 
 | Setting | Default | |
 |---|---|---|
@@ -160,6 +163,13 @@ happening is written once an hour, not on every check. Details are always in the
 The most useful alerts are **1001**, **2001** and **2002**: each means print jobs aren't being counted.
 The service's own start and stop events also appear under the same source.
 
+To look at them: *Event Viewer › Windows Logs › Application › Filter Current Log*, source **PrintMonitor**,
+or in PowerShell:
+
+```
+Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'PrintMonitor' } -MaxEvents 50
+```
+
 ## Monitoring another server (advanced)
 
 Set `PrintServer=<name>` in the ini file. Enable the Operational log on that server
@@ -189,6 +199,8 @@ Then restart the service and browse to `https://<print-server>:8088/`.
 | Browser keeps asking for a password | Add the server to the *Local intranet* zone, or use its short name |
 | Can't reach the page from another PC | Check the firewall rule *Print Monitor dashboard* and that you're on a Domain/Private network |
 | Page won't load anywhere, but the service is running | The dashboard couldn't open its port (in use by another program, or `UseHttps=true` without a bound certificate). Print jobs are still recorded. The service log says why and retries every minute |
+| Start-menu shortcut opens the wrong address | It's updated each time setup runs. After changing `Port` or `UseHttps`, repair the product or run `"C:\Program Files\PrintMonitor\PrintMonitor.exe" -setup` elevated |
+| No PrintMonitor entries in the Application log | Only problems, recoveries and service start/stop are written, so a healthy service is quiet. If even start/stop is missing, repair the product to register the event source |
 | Yellow "Print jobs between ... are missing" warning | The event log filled up and overwrote events before they were read, usually because the service was stopped for a while. Those jobs can't be recovered. If it happens while the service runs, reinstall with a bigger `EVENTLOGSIZEMB` |
 | Service won't start | See `C:\ProgramData\PrintMonitor\logs`, or stop the service and run `"C:\Program Files\PrintMonitor\PrintMonitor.exe" -console` elevated to watch it live |
 
