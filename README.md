@@ -41,7 +41,7 @@ version over a newer one.
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.3-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,GORBEL\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.3-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
