@@ -14,8 +14,9 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 ## 1. Download
 
-Download **[PrintMonitor-1.0.2-x64.msi](releases/PrintMonitor-1.0.2-x64.msi)** from the `releases` folder. Its SHA-256
-checksum is in the `.sha256` file next to it.
+Download **PrintMonitor-1.0.2-x64.msi** from this repository's **Releases** page, or straight from the
+[`releases` folder](releases/PrintMonitor-1.0.2-x64.msi). Its SHA-256 checksum is in the `.sha256` file
+next to it.
 
 The MSI is **not code-signed**, so Windows SmartScreen may warn when you run it by hand. Installing a newer
 version upgrades in place and keeps settings and history. Windows Installer refuses to install an older
@@ -47,11 +48,6 @@ The installer:
 
 On first start the service imports whatever print history is still in the event log. From then on it
 reads new events every 30 seconds.
-
-**Coming from the earlier script-based version?** Both use the service name `PrintMonitor`.
-1. Copy `C:\Program Files\PrintMonitor\PrintMonitor.ini` to `C:\ProgramData\PrintMonitor\` to keep your settings.
-2. Run its `uninstall.ps1` (without `-RemoveData`).
-3. Install the MSI. Your history in `C:\ProgramData\PrintMonitor` carries over.
 
 **Security check:** if `C:\ProgramData\PrintMonitor` already exists but isn't limited to SYSTEM and
 Administrators (or is owned by another account), setup doesn't trust it. It renames the folder to
