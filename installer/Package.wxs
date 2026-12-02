@@ -21,12 +21,12 @@
   <Product Id="*"
            Name="Print Monitor"
            Language="1033"
-           Manufacturer="Gorbel, Inc."
+           Manufacturer="Yousef Abdallah"
            Version="$(var.ProductVersion)"
            UpgradeCode="446141C3-A548-4E5D-97D5-48D138C510B2">
 
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
-             Description="Print Monitor service and web dashboard" Manufacturer="Gorbel, Inc." />
+             Description="Print Monitor service and web dashboard" Manufacturer="Yousef Abdallah" />
 
     <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
     <Media Id="1" Cabinet="PrintMonitor.cab" EmbedCab="yes" />

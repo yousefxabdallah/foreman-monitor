@@ -11,11 +11,11 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <Version Condition="'$(Version)' == ''">1.0.2</Version>
-    <Company>Gorbel, Inc.</Company>
+    <Version Condition="'$(Version)' == ''">1.0.3</Version>
+    <Company>Yousef Abdallah</Company>
     <Product>Print Monitor</Product>
     <AssemblyTitle>Print Monitor service</AssemblyTitle>
-    <Copyright>Copyright © Gorbel, Inc.</Copyright>
+    <Copyright>Copyright © Yousef Abdallah</Copyright>
   </PropertyGroup>
 
   <ItemGroup>
