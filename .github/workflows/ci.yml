@@ -1,16 +1,19 @@
 # Builds the MSI on Linux exactly as releases are built, then installs and checks it on Windows.
-# Manual only: run it from the Actions tab (CI > Run workflow), e.g. before publishing a release.
+# Manual: run it from the Actions tab (CI > Run workflow). The Release workflow also runs it, on the
+# MSI committed in releases/ (use-committed-msi), so the file published is the file tested.
 name: CI
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      use-committed-msi:
+        description: Test releases/PrintMonitor-<VERSION>-x64.msi instead of the MSI built in this run
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   build:
@@ -26,10 +29,24 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y wixl msitools
       - name: Run tests and build the MSI
         run: ./build-linux.sh
+      - name: Choose the MSI to test
+        env:
+          USE_COMMITTED: ${{ inputs.use-committed-msi }}
+        run: |
+          mkdir -p to-test
+          if [ "$USE_COMMITTED" = "true" ]; then
+            version=$(tr -d '[:space:]' < VERSION)
+            (cd releases && sha256sum -c "PrintMonitor-$version-x64.msi.sha256")
+            cp "releases/PrintMonitor-$version-x64.msi" to-test/
+            echo "Testing the committed releases/PrintMonitor-$version-x64.msi"
+          else
+            cp dist/*.msi to-test/
+            echo "Testing the MSI built in this run"
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: msi
-          path: dist/*.msi
+          path: to-test/*.msi
           if-no-files-found: error
 
   windows:

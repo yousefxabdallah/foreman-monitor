@@ -1,0 +1,83 @@
+# Publishes a GitHub Release for the version in VERSION, from the MSI committed in releases/.
+# Run it from the Actions tab (Release > Run workflow) on main, after the release commit is pushed.
+# It publishes nothing unless the full CI passes on that exact MSI, including the upgrade test.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Release is ready
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install msitools
+        run: sudo apt-get update && sudo apt-get install -y msitools
+      - id: version
+        name: Check VERSION, the committed MSI and the tag
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = "refs/heads/main" ] || fail "Releases are made from main (this run is on $GITHUB_REF)."
+          version=$(tr -d '[:space:]' < VERSION)
+          msi="releases/PrintMonitor-$version-x64.msi"
+          [ -f "$msi" ] || fail "$msi is missing. Build and commit the release first (VERSION is $version)."
+          [ -f "$msi.sha256" ] || fail "$msi.sha256 is missing."
+          (cd releases && sha256sum -c "PrintMonitor-$version-x64.msi.sha256") || fail "$msi does not match its .sha256 file."
+          built=$(msiinfo export "$msi" Property | tr -d '\r' | awk -F'\t' '$1=="ProductVersion"{print $2}')
+          [ "$built" = "$version" ] || fail "$msi says version $built, but VERSION is $version."
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            fail "$version is already released. Bump VERSION for a new release."
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Ready to release $version"
+
+  ci:
+    name: CI on the committed MSI
+    needs: check
+    uses: ./.github/workflows/ci.yml
+    with:
+      use-committed-msi: true
+
+  publish:
+    name: Publish ${{ needs.check.outputs.version }}
+    needs: [check, ci]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          msi="releases/PrintMonitor-$VERSION-x64.msi"
+          (cd releases && sha256sum -c "PrintMonitor-$VERSION-x64.msi.sha256")
+          # Notes: the release commit's message (the last commit that changed releases/), without trailers.
+          changes=$(git log -1 --format=%B -- releases | grep -v -E '^(Co-Authored-By|Claude-Session):' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+          {
+            echo "$changes"
+            echo
+            echo "**Download:** \`PrintMonitor-$VERSION-x64.msi\` below. SHA-256: \`$(cut -d' ' -f1 "$msi.sha256")\`"
+            echo
+            echo "Install or upgrade: \`msiexec /i PrintMonitor-$VERSION-x64.msi /qn /l*v \"%TEMP%\\PrintMonitor-install.log\"\`. Settings and history are kept on upgrade."
+            echo
+            echo "The MSI is not code-signed, so SmartScreen may warn when it is run by hand."
+            echo
+            echo "Checked on Windows Server 2022 before publishing: install, upgrade from the previous release, dashboard sign-in, a test print, event-log alerts and uninstall."
+          } > notes.md
+          gh release create "$VERSION" "$msi" "$msi.sha256" \
+            --target "$GITHUB_SHA" --title "PrintMonitor v$VERSION" --notes-file notes.md --latest
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/$VERSION"

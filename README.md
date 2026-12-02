@@ -220,6 +220,8 @@ build-linux.sh                    Runs the tests and builds the MSI (.NET 8 SDK 
 VERSION                           The version number: change it here, nowhere else
 .github\workflows\ci.yml          CI, run by hand (Actions tab): builds on Linux, then on Windows upgrades from the
                                   previous release, checks everything end to end, and uninstalls
+.github\workflows\release.yml     Release button (Actions tab): runs CI on the MSI committed in releases\ and,
+                                  if it passes, publishes it as a GitHub Release tagged with VERSION
 releases\                         Built MSIs
 ```
 
