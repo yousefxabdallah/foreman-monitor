@@ -218,7 +218,8 @@ tests\                            Automated tests (.NET 8, run by build-linux.sh
 installer\Package.wxs             MSI definition (service, files, setup step)
 build-linux.sh                    Runs the tests and builds the MSI (.NET 8 SDK + wixl on Linux)
 VERSION                           The version number: change it here, nowhere else
-.github\workflows\ci.yml          CI, run by hand (Actions tab): builds on Linux, installs and checks the MSI on Windows
+.github\workflows\ci.yml          CI, run by hand (Actions tab): builds on Linux, then on Windows upgrades from the
+                                  previous release, checks everything end to end, and uninstalls
 releases\                         Built MSIs
 ```
 

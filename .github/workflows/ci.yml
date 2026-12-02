@@ -39,6 +39,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # full history: the previous release's MSI is taken from it
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
@@ -50,12 +52,32 @@ jobs:
         with:
           name: msi
           path: msi
-      - name: Install the MSI and check it end to end
+      - name: Find the previous release (to test upgrading from it)
+        shell: bash
+        run: |
+          # The newest MSI ever committed to releases/ with a lower version than VERSION.
+          current=$(tr -d '[:space:]' < VERSION)
+          for commit in $(git log --format=%H -- releases); do
+            file=$(git ls-tree --name-only "$commit" releases/ | grep -E '\.msi$' | head -1)
+            [ -n "$file" ] || continue
+            v=${file#releases/PrintMonitor-}; v=${v%-x64.msi}
+            if [ "$v" != "$current" ] && [ "$(printf '%s\n%s\n' "$v" "$current" | sort -V | head -1)" = "$v" ]; then
+              git cat-file blob "$commit:$file" > previous.msi
+              echo "PREVIOUS_VERSION=$v" >> "$GITHUB_ENV"
+              echo "Upgrade test: from $v to $current"
+              exit 0
+            fi
+          done
+          echo "No earlier release found; the upgrade test is skipped."
+      - name: Install (upgrading from the previous release) and check it end to end
         shell: powershell
         run: |
           $msi = (Get-ChildItem msi\*.msi | Select-Object -First 1).FullName
-          $env:PRINTMONITOR_CI_DIAGNOSTICS = '1'   # print alert diagnostics even when the checks pass
-          & .github\windows-smoke-test.ps1 -Msi $msi
+          if (Test-Path previous.msi) {
+            & .github\windows-smoke-test.ps1 -Msi $msi -PreviousMsi (Resolve-Path previous.msi).Path -PreviousVersion $env:PREVIOUS_VERSION
+          } else {
+            & .github\windows-smoke-test.ps1 -Msi $msi
+          }
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@v7
