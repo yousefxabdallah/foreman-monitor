@@ -56,6 +56,7 @@ jobs:
         shell: powershell
         run: |
           $msi = (Get-ChildItem msi\*.msi | Select-Object -First 1).FullName
+          $env:PRINTMONITOR_CI_DIAGNOSTICS = '1'   # print alert diagnostics even when the checks pass
           & .github\windows-smoke-test.ps1 -Msi $msi
       - name: Keep the logs
         if: always()
