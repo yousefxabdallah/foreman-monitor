@@ -14,26 +14,12 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 ## 1. Download
 
-Download **PrintMonitor-1.0.4-x64.msi** from this repository's **Releases** page, or straight from the
-[`releases` folder](releases/PrintMonitor-1.0.4-x64.msi). Its SHA-256 checksum is in the `.sha256` file
+Download **PrintMonitor-1.0.5-x64.msi** from this repository's **Releases** page, or straight from the
+[`releases` folder](releases/PrintMonitor-1.0.5-x64.msi). Its SHA-256 checksum is in the `.sha256` file
 next to it.
 
-The MSI and `PrintMonitor.exe` are signed by **Yousef Abdallah** with a self-signed certificate
-(SHA-1 thumbprint `A7EDFF332C1AEB35495907A21667035B884EFD31`, valid until December 2036). Windows trusts
-it only where that certificate is installed. Elsewhere the installer shows "Unknown publisher" and
-SmartScreen may warn when you run it by hand; a silent `msiexec` install works either way.
-
-To trust it, add [`signing/YousefAbdallah-CodeSigning.cer`](signing/YousefAbdallah-CodeSigning.cer) to both
-**Trusted Root Certification Authorities** and **Trusted Publishers**, by Group Policy (Computer
-Configuration > Policies > Windows Settings > Security Settings > Public Key Policies) or on one server
-from an elevated prompt:
-
-```
-certutil -addstore Root YousefAbdallah-CodeSigning.cer
-certutil -addstore TrustedPublisher YousefAbdallah-CodeSigning.cer
-```
-
-Installing a newer version upgrades in place and keeps settings and history. Windows Installer refuses to install an older
+The MSI is **not code-signed**, so Windows SmartScreen may warn when you run it by hand. Installing a newer
+version upgrades in place and keeps settings and history. Windows Installer refuses to install an older
 version over a newer one.
 
 ## 2. Install on the print server
@@ -41,7 +27,7 @@ version over a newer one.
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.4-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.5-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
@@ -57,7 +43,7 @@ Server admins can open the dashboard without setting anything. To also let in pe
 the print server, such as help-desk staff, list their group alongside Administrators:
 
 ```
-msiexec /i PrintMonitor-1.0.4-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.5-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 The installer:
@@ -74,7 +60,7 @@ reads new events every 30 seconds.
 Administrators (or is owned by another account), setup doesn't trust it. It renames the folder to
 `PrintMonitor.untrusted-<date>`, starts fresh, and logs this. If the folder was yours, copy what you need back.
 
-**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.4-x64.msi /qn`. This removes
+**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.5-x64.msi /qn`. This removes
 the service, program files and firewall rule. Settings and history stay in `C:\ProgramData\PrintMonitor`;
 delete that folder if you don't need them.
 
@@ -184,8 +170,7 @@ service\src\*.cs                  Collector, storage, reports, web server, setup
 service\wwwroot\                  Dashboard (HTML/CSS/JS, no external libraries)
 service\PrintMonitor.default.ini  Settings template
 installer\Package.wxs             MSI definition (service, files, setup step)
-build-linux.sh                    Builds and signs the MSI (.NET 8 SDK, wixl, osslsigncode on Linux)
-signing\                          Public certificate the MSI and exe are signed with
+build-linux.sh                    Builds the MSI (.NET 8 SDK + wixl on Linux): ./build-linux.sh <version>
 releases\                         Built MSIs
 ```
 
