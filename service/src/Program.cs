@@ -32,7 +32,7 @@ namespace PrintMonitor
             }
 
             bool console = Environment.UserInteractive || options.ContainsKey("console");
-            Settings settings = Settings.Load(Settings.FindConfigFile(baseDir), baseDir);
+            Settings settings = Settings.Load(Settings.ConfigFile, baseDir);
             Log.Init(Path.Combine(settings.DataDirectory, "logs"), console);
 
             MonitorHost host;

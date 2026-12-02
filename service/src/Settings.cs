@@ -29,14 +29,10 @@ namespace PrintMonitor
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PrintMonitor"); }
         }
 
-        // The MSI keeps settings in %ProgramData%\PrintMonitor\PrintMonitor.ini; an ini next to the
-        // .exe (script-based installs) is still honoured when that file does not exist.
-        public static string FindConfigFile(string baseDir)
+        // %ProgramData%\PrintMonitor\PrintMonitor.ini, created by setup.
+        public static string ConfigFile
         {
-            string shared = Path.Combine(ConfigDirectory, "PrintMonitor.ini");
-            if (File.Exists(shared)) return shared;
-            string local = Path.Combine(baseDir, "PrintMonitor.ini");
-            return File.Exists(local) ? local : shared;
+            get { return Path.Combine(ConfigDirectory, "PrintMonitor.ini"); }
         }
 
         public bool IsLocalServer

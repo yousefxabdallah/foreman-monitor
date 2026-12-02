@@ -50,17 +50,14 @@ namespace PrintMonitor
             Log.Init(Path.Combine(configDir, "logs"), true);
             Log.Info("Setup started (" + string.Join(" ", FormatOptions(options)) + ").");
 
-            // 2. PrintMonitor.ini: create it (from a script-based install's ini if one is next to the
-            //    exe, else from the default template), then apply the values passed in.
-            string ini = Path.Combine(configDir, "PrintMonitor.ini");
+            // 2. PrintMonitor.ini: create it from the default template, then apply the values passed in.
+            string ini = Settings.ConfigFile;
             try
             {
                 if (!File.Exists(ini))
                 {
-                    string legacy = Path.Combine(baseDir, "PrintMonitor.ini");
                     string template = Path.Combine(baseDir, "PrintMonitor.default.ini");
-                    if (File.Exists(legacy)) File.Copy(legacy, ini);
-                    else if (File.Exists(template)) File.Copy(template, ini);
+                    if (File.Exists(template)) File.Copy(template, ini);
                     else File.WriteAllText(ini, "Port=8088\r\n", new UTF8Encoding(false));
                     Log.Info("Created " + ini + ".");
                 }
@@ -233,7 +230,7 @@ namespace PrintMonitor
 
         // True when the folder is a real folder (not a junction or link), its permissions are
         // protected (not inherited), only SYSTEM and Administrators are allowed in, and one of them
-        // owns it - as Setup (or the earlier install.ps1) leaves it.
+        // owns it - as Setup leaves it.
         private static bool IsLockedDown(string dir)
         {
             try

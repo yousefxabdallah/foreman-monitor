@@ -163,8 +163,8 @@ service\src\*.cs                  Collector, storage, reports, web server, setup
 service\wwwroot\                  Dashboard (HTML/CSS/JS, no external libraries)
 service\PrintMonitor.default.ini  Settings template
 installer\Package.wxs             MSI definition (service, files, setup step)
+build-linux.sh                    Builds the MSI (.NET 8 SDK + wixl on Linux): ./build-linux.sh <version>
 releases\                         Built MSIs
-build.ps1, build-linux.sh         Build scripts (Windows: signed, WiX 5; Linux: unsigned, wixl)
 ```
 
 `PrintMonitor.exe -setup` re-applies the machine configuration from an elevated prompt.

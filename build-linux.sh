@@ -2,13 +2,12 @@
 # Builds dist/PrintMonitor-<version>-x64.msi on Linux, unsigned.
 #
 # Needs: .NET 8 SDK, wixl + msitools (Ubuntu: apt-get install dotnet-sdk-8.0 wixl msitools).
-# WiX 5 (used by build.ps1) is Windows-only, so this uses wixl with installer/wixl/Package.wxs,
-# a WiX v3-syntax port of installer/Package.wxs. Keep the two in step.
+# The installer is defined in installer/Package.wxs (WiX v3 syntax, as wixl reads).
 #
 # After wixl, two fixes are applied with SQL because wixl drops them:
 #   - ServiceInstall Vital flag (ErrorControl 0x8000)
 #   - File version on PrintMonitor.exe
-# Custom-action sequence numbers are set explicitly in the wixl .wxs, because wixl
+# Custom-action sequence numbers are set explicitly in installer/Package.wxs, because wixl
 # mis-resolves Before="StartServices"/"RemoveFiles" and schedules them outside the script.
 #
 # Usage: ./build-linux.sh [version]      (default 1.0.2)
@@ -34,7 +33,7 @@ done
 
 echo "==> Building the MSI"
 rm -f "$MSI"
-wixl --arch x64 -D "ProductVersion=$VERSION" -D "StageDir=$STAGE" -o "$MSI" "$ROOT/installer/wixl/Package.wxs" \
+wixl --arch x64 -D "ProductVersion=$VERSION" -D "StageDir=$STAGE" -o "$MSI" "$ROOT/installer/Package.wxs" \
   2> >(grep -v "no property named 'Platform'" >&2)
 msibuild "$MSI" -q "UPDATE ServiceInstall SET ErrorControl = 32769 WHERE ServiceInstall = 'PrintMonitorService'"
 msibuild "$MSI" -q "UPDATE File SET Version = '$VERSION.0', Language = '0' WHERE File = 'PrintMonitorExe'"
@@ -51,4 +50,4 @@ msiinfo export "$MSI" Property | tr -d '\r' | grep -q "^ProductVersion	$VERSION$
 echo
 echo "Built $MSI"
 echo "SHA256 $(sha256sum "$MSI" | cut -d' ' -f1)"
-echo "Unsigned build. Sign on Windows (signtool) or use build.ps1 there for a signed release."
+echo "Unsigned build."
