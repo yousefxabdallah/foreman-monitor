@@ -89,6 +89,10 @@ Check ((Test-Path $shortcut) -and ((Get-Content $shortcut -Raw) -match [regex]::
 Check ((Get-Item $shortcut).Name -ceq 'Print Monitor Dashboard.url') 'shortcut is named "Print Monitor Dashboard"'
 $icon = Join-Path $env:ProgramFiles 'PrintMonitor\PrintMonitor.ico'
 Check ((Test-Path $icon) -and ((Get-Content $shortcut -Raw) -match [regex]::Escape("IconFile=$icon"))) 'shortcut uses the installed Print Monitor icon'
+$arp = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue |
+    Where-Object { $_.PSObject.Properties['DisplayName'] -and $_.DisplayName -eq 'Print Monitor' })
+Check ($arp.Count -eq 1) "exactly one Print Monitor entry in Programs and Features (found $($arp.Count))"
+Check ($arp.Count -eq 1 -and $arp[0].PSObject.Properties['DisplayIcon'] -and $arp[0].DisplayIcon -match 'PrintMonitor\.ico') 'Programs and Features shows the Print Monitor icon'
 
 # ---------- dashboard and sign-in ----------
 Check (Wait-Until { (Invoke-Dashboard 'api/status' $false).Code -eq 401 } 90) 'dashboard asks for Windows sign-in (401 without credentials)'

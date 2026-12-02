@@ -41,6 +41,9 @@
     <Property Id="LOGDOCUMENTNAMES" Secure="yes" />
     <Property Id="EVENTLOGSIZEMB" Value="100" Secure="yes" />
     <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Icon shown for Print Monitor in Programs and Features. -->
+    <Icon Id="PrintMonitor.ico" SourceFile="$(var.StageDir)/PrintMonitor.ico" />
+    <Property Id="ARPPRODUCTICON" Value="PrintMonitor.ico" />
     <Property Id="ARPCOMMENTS" Value="Records print jobs from the print server and serves the Print Monitor web dashboard." />
 
     <Directory Id="TARGETDIR" Name="SourceDir">
