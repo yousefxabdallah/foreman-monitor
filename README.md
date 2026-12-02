@@ -14,8 +14,8 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 ## 1. Download
 
-Download **PrintMonitor-1.0.3-x64.msi** from this repository's **Releases** page, or straight from the
-[`releases` folder](releases/PrintMonitor-1.0.3-x64.msi). Its SHA-256 checksum is in the `.sha256` file
+Download **PrintMonitor-1.0.4-x64.msi** from this repository's **Releases** page, or straight from the
+[`releases` folder](releases/PrintMonitor-1.0.4-x64.msi). Its SHA-256 checksum is in the `.sha256` file
 next to it.
 
 The MSI and `PrintMonitor.exe` are signed by **Yousef Abdallah** with a self-signed certificate
@@ -41,7 +41,7 @@ version over a newer one.
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.3-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.4-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
@@ -57,7 +57,7 @@ Server admins can open the dashboard without setting anything. To also let in pe
 the print server, such as help-desk staff, list their group alongside Administrators:
 
 ```
-msiexec /i PrintMonitor-1.0.3-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.4-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 The installer:
@@ -74,7 +74,7 @@ reads new events every 30 seconds.
 Administrators (or is owned by another account), setup doesn't trust it. It renames the folder to
 `PrintMonitor.untrusted-<date>`, starts fresh, and logs this. If the folder was yours, copy what you need back.
 
-**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.3-x64.msi /qn`. This removes
+**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.4-x64.msi /qn`. This removes
 the service, program files and firewall rule. Settings and history stay in `C:\ProgramData\PrintMonitor`;
 delete that folder if you don't need them.
 

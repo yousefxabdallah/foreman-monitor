@@ -4,7 +4,7 @@
 # Needs: .NET 8 SDK, wixl + msitools, osslsigncode
 #   (Ubuntu: apt-get install dotnet-sdk-8.0 wixl msitools osslsigncode).
 #
-# Signing: SIGN_PFX=<path to .pfx> SIGN_PASSWORD_FILE=<file holding its password> ./build-linux.sh 1.0.3
+# Signing: SIGN_PFX=<path to .pfx> SIGN_PASSWORD_FILE=<file holding its password> ./build-linux.sh 1.0.4
 # The .pfx must hold the certificate in signing/YousefAbdallah-CodeSigning.cer. Never commit the .pfx.
 # Without SIGN_PFX the build is unsigned. No timestamp is added (the timestamp servers are not
 # reachable from the build machine), so signatures are valid until the certificate expires in 2036.
@@ -16,11 +16,11 @@
 # Custom-action sequence numbers are set explicitly in installer/Package.wxs, because wixl
 # mis-resolves Before="StartServices"/"RemoveFiles" and schedules them outside the script.
 #
-# Usage: ./build-linux.sh [version]      (default 1.0.3)
+# Usage: ./build-linux.sh [version]      (default 1.0.4)
 set -euo pipefail
 
-VERSION="${1:-1.0.3}"
-[[ "$VERSION" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}$ ]] || { echo "Version must be three numbers, e.g. 1.0.3" >&2; exit 1; }
+VERSION="${1:-1.0.4}"
+[[ "$VERSION" =~ ^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,5}$ ]] || { echo "Version must be three numbers, e.g. 1.0.4" >&2; exit 1; }
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 STAGE="$ROOT/build/stage"
