@@ -107,7 +107,7 @@ namespace PrintMonitor
             catch (Exception ex)
             {
                 lock (_sync) { _lastError = "Printer list (WMI): " + ex.Message; }
-                Log.Error("Could not read the printer list from " + _settings.ServerDisplayName + " via WMI", ex);
+                Log.Error("Could not read the printer list from " + _settings.ServerDisplayName + " via WMI", ex, EventIds.InventoryFailed);
             }
         }
 

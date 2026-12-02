@@ -33,7 +33,7 @@ namespace PrintMonitor
 
             bool console = Environment.UserInteractive || options.ContainsKey("console");
             Settings settings = Settings.Load(Settings.ConfigFile, baseDir);
-            Log.Init(Path.Combine(settings.DataDirectory, "logs"), console);
+            Log.Init(Path.Combine(settings.DataDirectory, "logs"), console, true);
 
             MonitorHost host;
             try
@@ -195,13 +195,13 @@ namespace PrintMonitor
                 try
                 {
                     _web.Start();
-                    if (failed) Log.Info("The dashboard started after earlier failures.");
+                    if (failed) Log.Info("The dashboard started after earlier failures: " + _settings.DashboardUrl(), EventIds.DashboardStarted);
                     return;
                 }
                 catch (Exception ex)
                 {
                     if (!failed)
-                        Log.Error("The dashboard could not start. Print jobs are still being recorded; retrying every minute", ex);
+                        Log.Error("The dashboard could not start. Print jobs are still being recorded; retrying every minute", ex, EventIds.DashboardFailed);
                     failed = true;
                 }
             }

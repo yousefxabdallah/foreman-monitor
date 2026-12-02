@@ -34,6 +34,7 @@ namespace PrintMonitor
         private long _jobsCollected;
         private bool _busy;
         private volatile bool _stopRequested;
+        private bool _failing; // collector thread only: the last poll threw
 
         public Collector(Settings settings, JobStore store)
         {
@@ -82,7 +83,14 @@ namespace PrintMonitor
                     Log.Warn("Could not check whether the PrintService Operational log is enabled: " + ex.Message);
                 }
                 bool enabled = enabledState != 0;
-                lock (_sync) { _logEnabled = enabledState; }
+                int previousState;
+                lock (_sync) { previousState = _logEnabled; _logEnabled = enabledState; }
+                if (enabledState == 0 && previousState != 0)
+                    Log.Warn("The PrintService Operational log is disabled on " + _settings.ServerDisplayName +
+                        ", so new print jobs are not being recorded. Repair Print Monitor, or run: " +
+                        "wevtutil sl Microsoft-Windows-PrintService/Operational /e:true", EventIds.LogDisabled);
+                else if (enabledState == 1 && previousState == 0)
+                    Log.Info("The PrintService Operational log is enabled again; print jobs are being recorded.", EventIds.LogEnabled);
 
                 long newest = NewestRecordId(session);
                 long floorTicks = 0;
@@ -109,11 +117,18 @@ namespace PrintMonitor
                         ", so new print jobs are not being recorded. Repair Print Monitor (Programs and Features), or run: " +
                         "wevtutil sl Microsoft-Windows-PrintService/Operational /e:true";
                 }
+                if (_failing)
+                {
+                    _failing = false;
+                    Log.Info("Reading print events from " + _settings.ServerDisplayName + " works again.", EventIds.CollectorRecovered);
+                }
             }
             catch (Exception ex)
             {
                 lock (_sync) { _lastError = "Reading print events from " + _settings.ServerDisplayName + " failed: " + ex.Message; }
-                Log.Error("Reading print events failed", ex);
+                Log.Error("Reading print events from " + _settings.ServerDisplayName + " failed; retrying every " +
+                    _settings.PollSeconds + " s", ex, EventIds.CollectorFailed);
+                _failing = true;
             }
             finally
             {
@@ -262,7 +277,7 @@ namespace PrintMonitor
                 " are missing: the PrintService Operational log overwrote " + (oldest - _lastRecordId - 1).ToString(Inv) +
                 " event record(s) before Print Monitor read them. If this happens again, make the log bigger " +
                 "(reinstall with EVENTLOGSIZEMB) or keep the service running.";
-            Log.Warn(message);
+            Log.Warn(message, EventIds.JobsMissing);
             lock (_sync) { _lastWarning = message; }
         }
 

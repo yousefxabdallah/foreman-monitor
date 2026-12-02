@@ -14,8 +14,8 @@ by hand or deploy with GPO, Intune or Configuration Manager.
 
 ## 1. Download
 
-Download **PrintMonitor-1.0.5-x64.msi** from this repository's **Releases** page, or straight from the
-[`releases` folder](releases/PrintMonitor-1.0.5-x64.msi). Its SHA-256 checksum is in the `.sha256` file
+Download **PrintMonitor-1.0.6-x64.msi** from this repository's **Releases** page, or straight from the
+[`releases` folder](releases/PrintMonitor-1.0.6-x64.msi). Its SHA-256 checksum is in the `.sha256` file
 next to it.
 
 The MSI is **not code-signed**, so Windows SmartScreen may warn when you run it by hand. Installing a newer
@@ -27,7 +27,7 @@ version over a newer one.
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.5-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.6-x64.msi /qn /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
@@ -43,7 +43,7 @@ Server admins can open the dashboard without setting anything. To also let in pe
 the print server, such as help-desk staff, list their group alongside Administrators:
 
 ```
-msiexec /i PrintMonitor-1.0.5-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.6-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,YOURDOMAIN\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 The installer:
@@ -51,7 +51,10 @@ The installer:
 - creates the **PrintMonitor** service (LocalSystem, automatic delayed start, restarts on failure) and starts it;
 - creates `C:\ProgramData\PrintMonitor` for settings, history and logs, limited to SYSTEM and Administrators;
 - enables the `Microsoft-Windows-PrintService/Operational` event log, which is **off by default**;
-- adds the firewall rule **Print Monitor dashboard** for the port (Domain and Private networks).
+- adds the firewall rule **Print Monitor dashboard** for the port (Domain and Private networks);
+- adds a **Print Monitor dashboard** shortcut to the Start menu for all users, which opens the dashboard
+  in the browser (it follows the port in the settings each time setup runs);
+- registers the **PrintMonitor** event source, so problems show up in the Windows Application log.
 
 On first start the service imports whatever print history is still in the event log. From then on it
 reads new events every 30 seconds.
@@ -60,8 +63,8 @@ reads new events every 30 seconds.
 Administrators (or is owned by another account), setup doesn't trust it. It renames the folder to
 `PrintMonitor.untrusted-<date>`, starts fresh, and logs this. If the folder was yours, copy what you need back.
 
-**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.5-x64.msi /qn`. This removes
-the service, program files and firewall rule. Settings and history stay in `C:\ProgramData\PrintMonitor`;
+**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.6-x64.msi /qn`. This removes
+the service, program files, firewall rule and Start-menu shortcut. Settings and history stay in `C:\ProgramData\PrintMonitor`;
 delete that folder if you don't need them.
 
 ## 3. Settings: `C:\ProgramData\PrintMonitor\PrintMonitor.ini`
@@ -127,10 +130,35 @@ the data folder is limited to SYSTEM and Administrators, and history is deleted 
 - `jobs\jobs-YYYY-MM.tsv`: one tab-separated file per month (UTC timestamps). To look at one in Excel,
   open a **copy**. Excel locks the file it has open, and the service can't save new jobs until it's
   closed. **Export CSV** in the dashboard is usually easier.
-- The service holds history in memory, at about 200 bytes per job. 1,000 jobs/day kept for 2 years is
-  about 150 MB of RAM.
+- The service holds history in memory: measured at about 110 bytes per job, or about 220 bytes with
+  document names recorded. 1,700 jobs/day kept for 2 years is about 130 MB of RAM (265 MB with document
+  names) and loads in a few seconds at startup.
 - `state-<server>.txt`: the last event-log record read, so nothing is counted twice.
 - `logs\printmonitor-YYYYMMDD.log`: service and setup log, kept 14 days.
+
+## Alerts (Windows event log)
+
+Warnings and errors also go to the **Application** log under source **PrintMonitor**, so a monitoring tool
+(or Windows event forwarding) can alert on them without anyone opening the dashboard. A problem that keeps
+happening is written once an hour, not on every check. Details are always in the service log.
+
+| Event ID | Level | Meaning |
+|---|---|---|
+| 1001 | Error | Reading print events failed (retried every poll) |
+| 1002 | Error | The dashboard couldn't start (port in use, or HTTPS certificate not bound). Print jobs are still recorded |
+| 1003 | Error | Some stored history couldn't be read at startup |
+| 1004 | Error | The printer list couldn't be read (WMI) |
+| 1000 | Error | Any other error |
+| 2001 | Warning | The PrintService Operational log is off, so **nothing is being recorded** |
+| 2002 | Warning | Print jobs are missing: the event log overwrote them before they were read |
+| 2003 | Warning | Someone not in `AllowedGroups` tried to open the dashboard |
+| 2000 | Warning | Any other warning |
+| 3001 | Information | Reading print events works again |
+| 3002 | Information | The dashboard started after earlier failures |
+| 3003 | Information | The PrintService Operational log is on again |
+
+The most useful alerts are **1001**, **2001** and **2002**: each means print jobs aren't being counted.
+The service's own start and stop events also appear under the same source.
 
 ## Monitoring another server (advanced)
 

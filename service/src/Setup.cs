@@ -20,6 +20,13 @@ namespace PrintMonitor
     internal static class Setup
     {
         public const string FirewallRuleName = "Print Monitor dashboard";
+        public const string ShortcutName = "Print Monitor dashboard.url";
+
+        // All Users Start menu: C:\ProgramData\Microsoft\Windows\Start Menu\Programs
+        private static string ShortcutPath
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), ShortcutName); }
+        }
 
         public static int Install(Dictionary<string, string> options, string baseDir)
         {
@@ -160,7 +167,34 @@ namespace PrintMonitor
                 "protocol=TCP localport=" + settings.Port.ToString(CultureInfo.InvariantCulture) + " profile=domain,private");
             if (rc == 0) Log.Info("Firewall rule '" + FirewallRuleName + "' allows TCP " + settings.Port + ".");
 
-            Log.Info("Setup finished. Dashboard: " + (settings.UseHttps ? "https" : "http") + "://" + Environment.MachineName + ":" + settings.Port + "/");
+            // 7. Event source, so the service's warnings and errors appear in the Application log.
+            try
+            {
+                if (!EventLog.SourceExists(Log.EventSource))
+                {
+                    EventLog.CreateEventSource(Log.EventSource, "Application");
+                    Log.Info("Registered event source '" + Log.EventSource + "' in the Application log.");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Setup could not register the '" + Log.EventSource + "' event source; warnings go to the log file only", ex);
+            }
+
+            // 8. Start-menu shortcut to the dashboard. A web link written here, not an MSI shortcut, so it
+            //    follows the port in PrintMonitor.ini whenever setup runs (install, upgrade, repair, -setup).
+            string url = settings.DashboardUrl();
+            try
+            {
+                File.WriteAllText(ShortcutPath, "[InternetShortcut]\r\nURL=" + url + "\r\n", new UTF8Encoding(false));
+                Log.Info("Start-menu shortcut '" + Path.GetFileNameWithoutExtension(ShortcutName) + "' opens " + url + ".");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Setup could not create the Start-menu shortcut " + ShortcutPath, ex);
+            }
+
+            Log.Info("Setup finished. Dashboard: " + url);
             return 0;
         }
 
@@ -169,7 +203,9 @@ namespace PrintMonitor
             string configDir = Settings.ConfigDirectory;
             Log.Init(Directory.Exists(configDir) && IsLockedDown(configDir) ? Path.Combine(configDir, "logs") : TempLogDirectory(), true);
             Run("netsh.exe", "advfirewall firewall delete rule name=\"" + FirewallRuleName + "\"");
-            Log.Info("Removed firewall rule '" + FirewallRuleName + "'. Settings and print history were kept in " + Settings.ConfigDirectory + ".");
+            try { if (File.Exists(ShortcutPath)) File.Delete(ShortcutPath); }
+            catch (Exception ex) { Log.Error("Could not remove the Start-menu shortcut " + ShortcutPath, ex); }
+            Log.Info("Removed firewall rule '" + FirewallRuleName + "' and the Start-menu shortcut. Settings and print history were kept in " + Settings.ConfigDirectory + ".");
             return 0;
         }
 

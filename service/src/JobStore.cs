@@ -72,7 +72,7 @@ namespace PrintMonitor
             }
             catch (Exception ex)
             {
-                Log.Error("Could not list stored print history in " + _dir, ex);
+                Log.Error("Could not list stored print history in " + _dir, ex, EventIds.HistoryUnreadable);
                 _loadError = "Stored print history in " + _dir + " could not be read: " + ex.Message;
             }
             Array.Sort(files, StringComparer.OrdinalIgnoreCase);
@@ -97,7 +97,7 @@ namespace PrintMonitor
                 catch (Exception ex)
                 {
                     failed++;
-                    Log.Error("Could not read " + f + "; its jobs are missing from the dashboard until the service restarts", ex);
+                    Log.Error("Could not read " + f + "; its jobs are missing from the dashboard until the service restarts", ex, EventIds.HistoryUnreadable);
                 }
             }
             if (failed > 0)

@@ -42,6 +42,8 @@ namespace PrintMonitor
                 Run("JsonWriter escapes strings safely for HTML and JSON", JsonEscaping);
                 Run("Settings.Load parses, clamps and matches ignore patterns", SettingsLoad);
                 Run("LocalClock equals ToLocalTime across DST in several zones", LocalClockZones);
+                Run("Log writes warnings and errors to the event log, once an hour each", LogEvents);
+                Run("Dashboard URL uses the right scheme, host and port", DashboardUrl);
             }
             finally
             {
@@ -522,6 +524,56 @@ namespace PrintMonitor
             Equal(8088, d.Port, "defaults when the file is missing");
             Check(d.WindowsAuth && d.IsLocalServer && d.AllowedGroups.Length == 1, "safe defaults: Windows sign-in, local server, Administrators only");
             Check(d.IsIgnored("OneNote for Windows 10"), "default ignore list");
+        }
+
+        // ---------- Log ----------
+
+        private static void LogEvents()
+        {
+            List<string> events = new List<string>();
+            Action<System.Diagnostics.EventLogEntryType, int, string> original = Log.EventSink;
+            Log.EventSink = delegate(System.Diagnostics.EventLogEntryType type, int id, string text) { events.Add(type + "/" + id + "/" + text); };
+            try
+            {
+                Log.Init(NewDir(), false, true);
+                Log.Info("routine message");
+                Equal(0, events.Count, "plain info stays in the log file");
+
+                Log.Warn("disk nearly full");
+                Log.Warn("disk nearly full");
+                Equal(1, events.Count, "the same warning twice raises one event");
+                Check(events[0].StartsWith("Warning/2000/disk nearly full"), "default warning ID 2000: " + events[0]);
+
+                Log.Warn("disk nearly full", EventIds.JobsMissing);
+                Equal(2, events.Count, "the same text under another ID is a separate event");
+
+                Log.Error("Reading print events failed", new InvalidOperationException("RPC server unavailable"), EventIds.CollectorFailed);
+                Log.Error("Reading print events failed", new InvalidOperationException("RPC server unavailable"), EventIds.CollectorFailed);
+                Log.Error("Reading print events failed", new InvalidOperationException("Access denied"), EventIds.CollectorFailed);
+                Equal(4, events.Count, "a repeated error is throttled, a different cause is not");
+                Check(events[2].StartsWith("Error/1001/") && events[2].Contains("InvalidOperationException: RPC server unavailable"),
+                    "error carries its ID and exception: " + events[2]);
+
+                Log.Info("works again", EventIds.CollectorRecovered);
+                Check(events.Count == 5 && events[4].StartsWith("Information/3001/"), "info with an ID is written");
+
+                Log.EventSink = delegate { throw new InvalidOperationException("event log unavailable"); };
+                Log.Warn("still fine");
+                Check(true, "an event log failure does not throw");
+            }
+            finally
+            {
+                Log.EventSink = original;
+                Log.Init(null, false, false);
+            }
+        }
+
+        private static void DashboardUrl()
+        {
+            Equal("http://printsrv01:8088/", Settings.BuildDashboardUrl(false, "PRINTSRV01", 8088), "HTTP");
+            Equal("https://printsrv01.contoso.com:8443/", Settings.BuildDashboardUrl(true, "PRINTSRV01.contoso.com", 8443), "HTTPS");
+            Settings s = Settings.Load("missing.ini", ".");
+            Equal("http://" + Environment.MachineName.ToLowerInvariant() + ":8088/", s.DashboardUrl(), "default settings use the short machine name");
         }
 
         // ---------- LocalClock ----------

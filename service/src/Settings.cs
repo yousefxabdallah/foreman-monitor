@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 
 namespace PrintMonitor
@@ -49,6 +50,30 @@ namespace PrintMonitor
         public string ServerDisplayName
         {
             get { return IsLocalServer ? Environment.MachineName : PrintServer; }
+        }
+
+        // The dashboard's address on this machine, used by the Start-menu shortcut and in log messages.
+        // HTTP uses the short computer name, which browsers treat as intranet and sign in to without
+        // asking. HTTPS uses the full DNS name, which is what a certificate is normally issued for.
+        public string DashboardUrl()
+        {
+            string host = Environment.MachineName;
+            if (UseHttps)
+            {
+                try
+                {
+                    string domain = IPGlobalProperties.GetIPGlobalProperties().DomainName;
+                    if (!string.IsNullOrEmpty(domain)) host += "." + domain;
+                }
+                catch { }
+            }
+            return BuildDashboardUrl(UseHttps, host, Port);
+        }
+
+        internal static string BuildDashboardUrl(bool https, string host, int port)
+        {
+            return (https ? "https" : "http") + "://" + host.ToLowerInvariant() + ":" +
+                port.ToString(CultureInfo.InvariantCulture) + "/";
         }
 
         public bool IsIgnored(string printer)

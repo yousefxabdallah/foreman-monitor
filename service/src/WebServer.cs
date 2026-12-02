@@ -74,7 +74,7 @@ namespace PrintMonitor
             _thread.IsBackground = true;
             _thread.Name = "web";
             _thread.Start();
-            Log.Info("Dashboard available at " + (_settings.UseHttps ? "https" : "http") + "://" + Environment.MachineName + ":" + _settings.Port + "/ (" +
+            Log.Info("Dashboard available at " + _settings.DashboardUrl() + " (" +
                 (_settings.WindowsAuth ? "Windows sign-in; allowed: " + string.Join(", ", _settings.AllowedGroups) : "NO sign-in") + ").");
             if (!_settings.WindowsAuth) Log.Warn("Authentication=None: anyone who can reach this port can see print history.");
         }
@@ -173,7 +173,7 @@ namespace PrintMonitor
                 if (logIt) _deniedLogged[userName] = now;
             }
             if (logIt)
-                Log.Warn("Dashboard access denied for " + userName + " (not in AllowedGroups: " + string.Join(", ", _settings.AllowedGroups) + ").");
+                Log.Warn("Dashboard access denied for " + userName + " (not in AllowedGroups: " + string.Join(", ", _settings.AllowedGroups) + ").", EventIds.AccessDenied);
             Send(ctx.Response, 403, "text/html; charset=utf-8",
                 "<!doctype html><meta charset=\"utf-8\"><title>Access denied</title>" +
                 "<p>Your account (" + WebUtilityEncode(userName) +
