@@ -58,6 +58,8 @@ The installer:
   users, which opens the dashboard in the browser (it follows the port in the settings each time setup runs);
 - registers the **PrintMonitor** event source, so problems show up in the Windows Application log.
 
+Print Monitor shows its printer icon in the Start menu, in Programs and Features and on `PrintMonitor.exe`.
+
 On first start the service imports whatever print history is still in the event log. From then on it
 reads new events every 30 seconds.
 
