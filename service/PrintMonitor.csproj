@@ -11,7 +11,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <Version Condition="'$(Version)' == ''">1.0.0</Version>
+    <Version Condition="'$(Version)' == ''">1.0.1</Version>
     <Company>Gorbel, Inc.</Company>
     <Product>Print Monitor</Product>
     <AssemblyTitle>Print Monitor service</AssemblyTitle>

@@ -24,10 +24,10 @@ On any Windows 10/11 PC or server:
 
    ```powershell
    Set-ExecutionPolicy -Scope Process Bypass
-   .\build.ps1 -Version 1.0.0 -CertificateThumbprint <your code-signing certificate thumbprint>
+   .\build.ps1 -Version 1.0.1 -CertificateThumbprint <your code-signing certificate thumbprint>
    ```
 
-   The result is `dist\PrintMonitor-1.0.0-x64.msi`.
+   The result is `dist\PrintMonitor-1.0.1-x64.msi`.
 
 **Signing.** The script signs `PrintMonitor.exe` first and then the MSI, with SHA-256 and a timestamp. It uses a certificate already installed on the build PC, in `Cert:\CurrentUser\My` or
 `Cert:\LocalMachine\My`. A USB token works too if its driver exposes the certificate there. To list
@@ -48,12 +48,17 @@ Replace the `Sign-File` function in `build.ps1` with your vendor's command. Leav
 **New releases:** increase `-Version` (1.0.1, 1.1.0, ...). Installing a higher version upgrades in place
 and keeps settings and history. Windows Installer refuses to install an older version over a newer one.
 
+**Building on Linux (unsigned):** `./build-linux.sh 1.0.1` builds the same MSI with the .NET 8 SDK and
+`wixl` (Ubuntu: `apt-get install dotnet-sdk-8.0 wixl msitools`). WiX 5 is Windows-only, so this uses
+`installer/wixl/Package.wxs`, a WiX v3-syntax copy of `installer/Package.wxs`. Change both files together.
+It can't code-sign; for a signed release use `build.ps1` on Windows.
+
 ## 2. Install on the print server
 
 Double-click the MSI, or deploy it silently:
 
 ```
-msiexec /i PrintMonitor-1.0.0-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,GORBEL\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
+msiexec /i PrintMonitor-1.0.1-x64.msi /qn ALLOWEDGROUPS="BUILTIN\Administrators,GORBEL\IT Print Admins" /l*v "%TEMP%\PrintMonitor-install.log"
 ```
 
 | Property | Default | Meaning |
@@ -84,7 +89,7 @@ reads new events every 30 seconds.
 Administrators (or is owned by another account), setup doesn't trust it. It renames the folder to
 `PrintMonitor.untrusted-<date>`, starts fresh, and logs this. If the folder was yours, copy what you need back.
 
-**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.0-x64.msi /qn`. This removes
+**Uninstall:** use Programs and Features, or `msiexec /x PrintMonitor-1.0.1-x64.msi /qn`. This removes
 the service, program files and firewall rule. Settings and history stay in `C:\ProgramData\PrintMonitor`;
 delete that folder if you don't need them.
 

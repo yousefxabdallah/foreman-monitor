@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WiX v3-syntax port of ../Package.wxs for wixl (msitools) on Linux; used by build-linux.sh. Keep in step with ../Package.wxs. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="Print Monitor"
+           Language="1033"
+           Manufacturer="Gorbel, Inc."
+           Version="$(var.ProductVersion)"
+           UpgradeCode="446141C3-A548-4E5D-97D5-48D138C510B2">
+
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perMachine" Platform="x64"
+             Description="Print Monitor service and web dashboard" Manufacturer="Gorbel, Inc." />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <Media Id="1" Cabinet="PrintMonitor.cab" EmbedCab="yes" />
+
+    <Property Id="NETFX4RELEASE">
+      <RegistrySearch Id="NetFx4Release" Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" Win64="yes" />
+    </Property>
+    <Condition Message="Print Monitor requires .NET Framework 4.6.2 or later (included in Windows Server 2016 and later).">Installed OR NETFX4RELEASE &gt;= "#394802"</Condition>
+
+    <Property Id="PORT" Secure="yes" />
+    <Property Id="ALLOWEDGROUPS" Secure="yes" />
+    <Property Id="LOGDOCUMENTNAMES" Secure="yes" />
+    <Property Id="EVENTLOGSIZEMB" Value="100" Secure="yes" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPCOMMENTS" Value="Records print jobs from the print server and serves the Print Monitor web dashboard." />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="PrintMonitor">
+          <Component Id="ServiceExe" Guid="*" Win64="yes">
+            <File Id="PrintMonitorExe" Name="PrintMonitor.exe" Source="$(var.StageDir)/PrintMonitor.exe" KeyPath="yes" />
+            <ServiceInstall Id="PrintMonitorService"
+                            Name="PrintMonitor"
+                            DisplayName="Print Monitor"
+                            Description="Records print jobs from the PrintService event log and serves the Print Monitor web dashboard."
+                            Type="ownProcess"
+                            Start="auto"
+                            ErrorControl="normal"
+                            Account="LocalSystem"
+                            Vital="yes" />
+            <ServiceControl Id="PrintMonitorControl" Name="PrintMonitor" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+          </Component>
+          <Component Id="ServiceExeConfig" Guid="*" Win64="yes">
+            <File Id="PrintMonitorExeConfig" Name="PrintMonitor.exe.config" Source="$(var.StageDir)/PrintMonitor.exe.config" KeyPath="yes" />
+          </Component>
+          <Component Id="DefaultSettings" Guid="*" Win64="yes">
+            <File Id="DefaultIni" Name="PrintMonitor.default.ini" Source="$(var.StageDir)/PrintMonitor.default.ini" KeyPath="yes" />
+          </Component>
+          <Component Id="Readme" Guid="*" Win64="yes">
+            <File Id="ReadmeMd" Name="README.md" Source="$(var.StageDir)/README.md" KeyPath="yes" />
+          </Component>
+          <Directory Id="WWWROOT" Name="wwwroot">
+            <Component Id="WebIndex" Guid="*" Win64="yes">
+              <File Id="IndexHtml" Name="index.html" Source="$(var.StageDir)/wwwroot/index.html" KeyPath="yes" />
+            </Component>
+            <Component Id="WebScript" Guid="*" Win64="yes">
+              <File Id="AppJs" Name="app.js" Source="$(var.StageDir)/wwwroot/app.js" KeyPath="yes" />
+            </Component>
+            <Component Id="WebStyles" Guid="*" Win64="yes">
+              <File Id="AppCss" Name="app.css" Source="$(var.StageDir)/wwwroot/app.css" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+
+    <Feature Id="Main" Title="Print Monitor" Level="1">
+      <ComponentRef Id="ServiceExe" />
+      <ComponentRef Id="ServiceExeConfig" />
+      <ComponentRef Id="DefaultSettings" />
+      <ComponentRef Id="Readme" />
+      <ComponentRef Id="WebIndex" />
+      <ComponentRef Id="WebScript" />
+      <ComponentRef Id="WebStyles" />
+    </Feature>
+
+    <CustomAction Id="ConfigurePrintMonitor"
+                  FileKey="PrintMonitorExe"
+                  ExeCommand="-setup -port &quot;[PORT]&quot; -allowedgroups &quot;[ALLOWEDGROUPS]&quot; -logdocumentnames &quot;[LOGDOCUMENTNAMES]&quot; -eventlogsizemb &quot;[EVENTLOGSIZEMB]&quot;"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="check" />
+
+    <CustomAction Id="RollbackConfigurePrintMonitor"
+                  FileKey="PrintMonitorExe"
+                  ExeCommand="-remove"
+                  Execute="rollback"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <CustomAction Id="CleanupPrintMonitor"
+                  FileKey="PrintMonitorExe"
+                  ExeCommand="-remove"
+                  Execute="deferred"
+                  Impersonate="no"
+                  Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="RollbackConfigurePrintMonitor" Sequence="5850">NOT Installed AND NOT WIX_UPGRADE_DETECTED</Custom>
+      <Custom Action="ConfigurePrintMonitor" Sequence="5851">NOT (REMOVE~="ALL")</Custom>
+      <Custom Action="CleanupPrintMonitor" Sequence="3450">REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Product>
+</Wix>
