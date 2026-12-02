@@ -160,6 +160,8 @@ Then restart the service and browse to `https://<print-server>:8088/`.
 | "Access denied" page | Your account isn't in `AllowedGroups`. The service log has a line `Dashboard access denied for ...` naming the groups it checked. Group changes need a fresh Windows sign-in |
 | Browser keeps asking for a password | Add the server to the *Local intranet* zone, or use its short name |
 | Can't reach the page from another PC | Check the firewall rule *Print Monitor dashboard* and that you're on a Domain/Private network |
+| Page won't load anywhere, but the service is running | The dashboard couldn't open its port (in use by another program, or `UseHttps=true` without a bound certificate). Print jobs are still recorded. The service log says why and retries every minute |
+| Yellow "Print jobs between ... are missing" warning | The event log filled up and overwrote events before they were read, usually because the service was stopped for a while. Those jobs can't be recovered. If it happens while the service runs, reinstall with a bigger `EVENTLOGSIZEMB` |
 | Service won't start | See `C:\ProgramData\PrintMonitor\logs`, or stop the service and run `"C:\Program Files\PrintMonitor\PrintMonitor.exe" -console` elevated to watch it live |
 
 ## Project layout
@@ -169,6 +171,7 @@ service\PrintMonitor.csproj       The service (C#, .NET Framework 4.6.2, x64)
 service\src\*.cs                  Collector, storage, reports, web server, setup
 service\wwwroot\                  Dashboard (HTML/CSS/JS, no external libraries)
 service\PrintMonitor.default.ini  Settings template
+tests\                            Automated tests (.NET 8, run by build-linux.sh before every build)
 installer\Package.wxs             MSI definition (service, files, setup step)
 build-linux.sh                    Builds the MSI (.NET 8 SDK + wixl on Linux): ./build-linux.sh <version>
 releases\                         Built MSIs

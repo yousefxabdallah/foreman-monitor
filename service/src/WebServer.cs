@@ -43,28 +43,32 @@ namespace PrintMonitor
             _types.Add(".png", "image/png");
         }
 
+        // May be called again after a failure: a listener that did not start is closed, never kept.
         public void Start()
         {
-            _listener = new HttpListener();
-            _listener.Prefixes.Add((_settings.UseHttps ? "https" : "http") + "://+:" + _settings.Port + "/");
-            _listener.AuthenticationSchemes = _settings.WindowsAuth
-                ? AuthenticationSchemes.IntegratedWindowsAuthentication
-                : AuthenticationSchemes.Anonymous;
-            _listener.IgnoreWriteExceptions = true;
+            HttpListener listener = new HttpListener();
             try
             {
-                _listener.Start();
+                listener.Prefixes.Add((_settings.UseHttps ? "https" : "http") + "://+:" + _settings.Port + "/");
+                listener.AuthenticationSchemes = _settings.WindowsAuth
+                    ? AuthenticationSchemes.IntegratedWindowsAuthentication
+                    : AuthenticationSchemes.Anonymous;
+                listener.IgnoreWriteExceptions = true;
+                listener.Start();
             }
-            catch (HttpListenerException ex)
+            catch (Exception ex)
             {
-                if (ex.ErrorCode == 5)
+                try { listener.Close(); } catch { }
+                HttpListenerException hle = ex as HttpListenerException;
+                if (hle != null && hle.ErrorCode == 5)
                     throw new InvalidOperationException("Access denied opening port " + _settings.Port +
                         ". Run as Administrator (console mode) or as the installed service.", ex);
-                if (ex.ErrorCode == 183 || ex.ErrorCode == 32)
+                if (hle != null && (hle.ErrorCode == 183 || hle.ErrorCode == 32))
                     throw new InvalidOperationException("Port " + _settings.Port +
                         " is already in use. Change Port in PrintMonitor.ini.", ex);
                 throw;
             }
+            _listener = listener;
             _running = true;
             _thread = new Thread(Loop);
             _thread.IsBackground = true;

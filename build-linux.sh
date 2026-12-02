@@ -10,6 +10,8 @@
 # Custom-action sequence numbers are set explicitly in installer/Package.wxs, because wixl
 # mis-resolves Before="StartServices"/"RemoveFiles" and schedules them outside the script.
 #
+# The automated tests in tests/ run first; the MSI is only built if they all pass.
+#
 # Usage: ./build-linux.sh [version]      (default 1.0.5)
 set -euo pipefail
 
@@ -21,6 +23,10 @@ STAGE="$ROOT/build/stage"
 DIST="$ROOT/dist"
 MSI="$DIST/PrintMonitor-$VERSION-x64.msi"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+
+echo "==> Running tests"
+dotnet run --project "$ROOT/tests/PrintMonitor.Tests.csproj" -c Release --nologo \
+  || { echo "Tests failed; no MSI was built" >&2; exit 1; }
 
 echo "==> Building PrintMonitor.exe $VERSION"
 rm -rf "$STAGE"; mkdir -p "$STAGE" "$DIST"

@@ -107,6 +107,7 @@ namespace PrintMonitor
         private readonly ManualResetEvent _stop = new ManualResetEvent(false);
         private Thread _worker;
         private Thread _inventoryWorker;
+        private Thread _webWorker;
 
         public MonitorHost(Settings settings)
         {
@@ -122,21 +123,28 @@ namespace PrintMonitor
         public void Start()
         {
             Log.Info("Print Monitor " + Reports.Version + " starting; monitoring " + _settings.ServerDisplayName + ".");
-            _web.Start();
-            _worker = new Thread(Run);
-            _worker.IsBackground = true;
-            _worker.Name = "collector";
-            _worker.Start();
-            _inventoryWorker = new Thread(RunInventory);
-            _inventoryWorker.IsBackground = true;
-            _inventoryWorker.Name = "inventory";
-            _inventoryWorker.Start();
+            // Collection comes first and never depends on the dashboard: a busy port or a missing
+            // HTTPS certificate must not stop print jobs from being recorded.
+            _worker = StartThread(Run, "collector");
+            _inventoryWorker = StartThread(RunInventory, "inventory");
+            _webWorker = StartThread(RunWeb, "web-start");
+        }
+
+        private static Thread StartThread(ThreadStart body, string name)
+        {
+            Thread t = new Thread(body);
+            t.IsBackground = true;
+            t.Name = name;
+            t.Start();
+            return t;
         }
 
         public void Stop()
         {
             _stop.Set();
             _collector.RequestStop();
+            // Let a dashboard start that is in progress finish, so it cannot open the port after Stop.
+            if (_webWorker != null) _webWorker.Join(TimeSpan.FromSeconds(10));
             _web.Stop();
             if (_worker != null && !_worker.Join(TimeSpan.FromSeconds(20)))
                 Log.Warn("Collector did not stop within 20 seconds.");
@@ -175,6 +183,29 @@ namespace PrintMonitor
                 }
             }
             while (!_stop.WaitOne(TimeSpan.FromSeconds(_settings.PollSeconds)));
+        }
+
+        // Starts the dashboard, retrying every minute if it fails (port in use, HTTPS certificate not
+        // bound yet). The first failure is logged in full; recovery is logged too.
+        private void RunWeb()
+        {
+            bool failed = false;
+            do
+            {
+                try
+                {
+                    _web.Start();
+                    if (failed) Log.Info("The dashboard started after earlier failures.");
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    if (!failed)
+                        Log.Error("The dashboard could not start. Print jobs are still being recorded; retrying every minute", ex);
+                    failed = true;
+                }
+            }
+            while (!_stop.WaitOne(TimeSpan.FromMinutes(1)));
         }
 
         // Printer list and status (WMI) on its own thread, so a slow spooler never delays job collection.
