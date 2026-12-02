@@ -20,12 +20,16 @@ function Check([bool]$ok, [string]$what) {
     if ($ok) { Write-Host "PASS $what" } else { Write-Host "FAIL $what"; $failures.Add($what) }
 }
 
+# True once the condition holds. On timeout, prints the last error the condition threw, so a broken
+# check can't pass itself off as "not yet".
 function Wait-Until([scriptblock]$condition, [int]$seconds) {
     $end = (Get-Date).AddSeconds($seconds)
+    $lastError = $null
     while ((Get-Date) -lt $end) {
-        try { if (& $condition) { return $true } } catch { }
+        try { if (& $condition) { return $true } } catch { $lastError = $_ }
         Start-Sleep -Seconds 3
     }
+    if ($lastError -ne $null) { Write-Host "  (last error while waiting: $($lastError.Exception.GetType().FullName): $($lastError.Exception.Message))" }
     return $false
 }
 
@@ -120,6 +124,8 @@ function Show-AlertDiagnostics {
         Write-Host "FilterHashtable with Id = 2001 found $n event(s)"
     }
     catch { Write-Host "FilterHashtable with Id = 2001 failed: $($_.Exception.GetType().FullName): $($_.Exception.Message)" }
+    try { Write-Host "Get-AppEvents 2001 outside the wait loop: $((Get-AppEvents 2001).Count) event(s)" }
+    catch { Write-Host "Get-AppEvents 2001 outside the wait loop failed: $($_.Exception.GetType().FullName): $($_.Exception.Message)" }
     Write-Host 'Service log (last 40 lines):'
     Get-ChildItem (Join-Path $env:ProgramData 'PrintMonitor\logs\*.log') -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime | Select-Object -Last 1 | ForEach-Object { Get-Content $_.FullName -Tail 40 } |
